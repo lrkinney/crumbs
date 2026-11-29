@@ -2051,7 +2051,7 @@
   },
   "semantic.type.display.line": {
     "type": "dimension",
-    "value": 48,
+    "value": 40,
     "css": "--crumbs-type-display-line"
   },
   "semantic.type.display.family": {

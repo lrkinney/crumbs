@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Platform, Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import { FoodImage } from '@/components/food-image';
-import { Button, Dialog, Icon, IconButton, Row, Screen, Stack, Text, type IconName } from '@/components/ui';
+import { Button, Dialog, Icon, Row, Screen, Stack, Text, type IconName } from '@/components/ui';
 import { findRecipe } from '@/fixtures/recipes';
 import { recipePresentation } from '@/fixtures/recipe-presentation';
 import { useApp } from '@/state/app-state';
 import { money } from '@/services/planning';
 import { AddToPlan } from '@/features/planning/add-to-plan';
-import { colors, radius, space, token } from '@/theme';
+import { colors, radius, shadow, space, token } from '@/theme';
 import { layout } from '@/theme/layout';
 import { RecipeImage } from './recipe-card';
 import { RecipeActionBar } from './detail-screen';
@@ -17,6 +17,28 @@ import { RecipeActionBar } from './detail-screen';
 /** Recipe page v2: the plate sits on the canvas and the whole details page, from the title down, is a page sheet that
  * slides up on open and rises over the plate as you scroll. The previous page is kept at /recipes/classic/[id]. */
 const peek = layout.recipeScreenTop + layout.heroPlate - space.xl;
+
+/** Figma CRUMBS/Navigation/StickyHeader. Top: chip buttons with the soft shadow over the plate. Stuck: surface + title fade in while the chips and their shadow fade out.
+ * Padding: status inset + 8 above, 8 below, 20 gutter, 12 either side of the title. */
+function HeaderButton({ icon, label, onPress, chip }: { icon: IconName; label: string; onPress: () => void; chip: Animated.AnimatedInterpolation<number> }) {
+  return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={styles.headerButton}>
+    <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.headerChip, shadow, { opacity: chip }]} />
+    <Icon name={icon} />
+  </Pressable>;
+}
+function StickyHeader({ title, scrollY, onBack, onShare }: { title: string; scrollY: Animated.Value; onBack: () => void; onShare: () => void }) {
+  const inset = useSafeAreaInsets().top;
+  const fade = (from: number, to: number, a = 0, b = 1) => scrollY.interpolate({ inputRange: [0, from, to], outputRange: [a, a, b], extrapolate: 'clamp' });
+  const surface = fade(90, 200), titleOpacity = fade(130, 200), chip = fade(90, 200, 1, 0);
+  return <View style={styles.header} pointerEvents="box-none">
+    <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.headerSurface, { opacity: surface }]} />
+    <View style={[styles.headerRow, { paddingTop: inset + space.xs }]} pointerEvents="box-none">
+      <HeaderButton icon="back" label="Go back" onPress={onBack} chip={chip} />
+      <Animated.View pointerEvents="none" style={{ flex: 1, opacity: titleOpacity }}><Text role="body-strong" numberOfLines={1} style={{ textAlign: 'center' }}>{title}</Text></Animated.View>
+      <HeaderButton icon="share" label="Share this recipe" onPress={onShare} chip={chip} />
+    </View>
+  </View>;
+}
 
 export function SheetDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -49,6 +71,7 @@ export function SheetDetailScreen() {
   const heroStyle = { opacity: scrollY.interpolate({ inputRange: [0, peek], outputRange: [1, 0.35], extrapolate: 'clamp' }),
     transform: [{ scale: scrollY.interpolate({ inputRange: [0, peek], outputRange: [1, 0.92], extrapolate: 'clamp' }) }] };
   return <View style={styles.root}>
+    <StickyHeader title={title} scrollY={scrollY} onBack={() => router.canGoBack() ? router.back() : router.replace('/recipes')} onShare={() => setSharing(true)} />
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.root}>
       <View style={styles.column}>
         <Animated.View style={[styles.hero, heroStyle]} pointerEvents="none"><RecipeImage recipe={recipe} large /></Animated.View>
@@ -80,10 +103,6 @@ export function SheetDetailScreen() {
             </Animated.View>
           </Animated.ScrollView>
         </Animated.View>
-        <View style={styles.topBar} pointerEvents="box-none">
-          <IconButton name="back" label="Go back" onPress={() => router.canGoBack() ? router.back() : router.replace('/recipes')} />
-          <IconButton name="share" label="Share this recipe" onPress={() => setSharing(true)} />
-        </View>
       </View>
     </SafeAreaView>
     <Animated.View style={{ backgroundColor: surface }}><SafeAreaView edges={['bottom']} style={styles.footer}><View style={styles.footerInner}><RecipeActionBar recipe={recipe} servings={servings} setServings={setServings} onSaved={() => setAdded(true)} /></View></SafeAreaView></Animated.View>
@@ -98,7 +117,11 @@ const styles = StyleSheet.create({
   layer: { flex: 1, backgroundColor: 'transparent' },
   column: { flex: 1, width: '100%', maxWidth: layout.canvasWidth, alignSelf: 'center' },
   hero: { position: 'absolute', top: layout.recipeScreenTop - space.lg, left: 0, right: 0 },
-  topBar: { flexDirection: 'row', alignItems: 'center', position: 'absolute', top: space.xs, left: space.gutter, right: space.gutter, justifyContent: 'space-between' },
+  header: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 10 },
+  headerSurface: { backgroundColor: colors.subtle, borderBottomWidth: token('semantic.border.default'), borderBottomColor: colors.border },
+  headerRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, width: '100%', maxWidth: layout.canvasWidth, alignSelf: 'center', paddingHorizontal: space.gutter, paddingBottom: space.xs },
+  headerButton: { width: token('component.control.min-height'), height: token('component.control.min-height'), alignItems: 'center', justifyContent: 'center' },
+  headerChip: { backgroundColor: colors.subtle, borderRadius: radius.control },
   sheet: { borderTopLeftRadius: radius.card * 1.5, borderTopRightRadius: radius.card * 1.5, paddingHorizontal: space.gutter, paddingTop: space.lg,
     paddingBottom: space.xxl * 2, gap: token('component.screen.section-gap'), minHeight: 900 },
   factDivider: { position: 'absolute', right: 0, top: space.md + token('foundation.space.2'), height: space.xl, width: token('component.divider.width'), backgroundColor: colors.border },

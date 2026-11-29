@@ -88,7 +88,7 @@ export const tokens = {
   "semantic.border.default": 1,
   "semantic.border.focus": 2,
   "semantic.type.display.size": 36,
-  "semantic.type.display.line": 48,
+  "semantic.type.display.line": 40,
   "semantic.type.display.family": "Lingo",
   "semantic.type.display.weight": 550,
   "semantic.type.display.tracking": -0.36000001430511475,
