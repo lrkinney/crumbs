@@ -5,7 +5,6 @@ import { Button, Stack, Text } from '@/components/ui';
 import { AppScreen, SettingsRow } from '@/components/app-screen';
 import { PlanCalendar } from '@/features/planning/plan-calendar';
 import { DayPlan } from '@/features/home/day-plan';
-import { WeeklyBudget } from '@/features/home/weekly-budget';
 import { WeeklyBudgetV2 } from '@/features/home/weekly-budget-v2';
 import { useApp } from '@/state/app-state';
 import { dayHeading, localDate, weekBudgetDays } from '@/services/planning';
@@ -24,10 +23,7 @@ export function HomeScreen() {
       <PlanCalendar date={date} onChange={setDate} weekOf={today} />
       <DayPlan date={date} today={today} meals={onDate} />
     </Stack>
-    <Stack gap={space.xl}>
-      <Stack gap={space.xs}><Text role="label" style={{ color: colors.brand }}>PROPOSED</Text><WeeklyBudgetV2 days={days} budgetMinor={budget} today={today} date={date} /></Stack>
-      <Stack gap={space.xs}><Text role="label" muted>CURRENT</Text><WeeklyBudget days={days} budgetMinor={budget} /></Stack>
-    </Stack>
+    <WeeklyBudgetV2 days={days} budgetMinor={budget} today={today} date={date} />
     {planned.length ? <Stack gap={space.sm}>
       <SettingsRow title="Your week is ready" description="Review meals and your grocery list" onPress={() => router.navigate('/plan')} />
       <SettingsRow title="Use it while it’s fresh" description={`${data.pantry[0]?.label ?? 'Your pantry'} · check what you have`} onPress={() => router.navigate('/pantry')} />
