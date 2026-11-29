@@ -1,22 +1,23 @@
-import { useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Animated, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import { FoodImage } from '@/components/food-image';
-import { Button, Dialog, Icon, IconButton, Row, Screen, Sheet, Stack, Text, type IconName } from '@/components/ui';
+import { Button, Dialog, Icon, IconButton, Row, Screen, Stack, Text, type IconName } from '@/components/ui';
 import { findRecipe } from '@/fixtures/recipes';
 import { recipePresentation } from '@/fixtures/recipe-presentation';
 import { useApp } from '@/state/app-state';
-import { householdPortionFactor, money } from '@/services/planning';
-import { ingredientQuantity } from '@/services/quantities';
+import { money } from '@/services/planning';
 import { AddToPlan } from '@/features/planning/add-to-plan';
-import { colors, radius, space, token } from '@/theme';
+import { colors, radius, shadow, space, token } from '@/theme';
 import { layout } from '@/theme/layout';
 import { RecipeImage } from './recipe-card';
 import { RecipeActionBar } from './detail-screen';
 
-type SheetKey = 'ingredients' | 'method' | 'nutrition' | 'notes';
+/** Recipe page v2: the plate sits on the canvas and the whole details page, from the title down, is a page sheet that
+ * slides up on open and rises over the plate as you scroll. The previous page is kept at /recipes/classic/[id]. */
+const peek = layout.recipeScreenTop + layout.heroPlate - space.xl;
 
-/** Recipe page v2: a calm summary page; the detail lives in page sheets. The previous page is kept at /recipes/classic/[id]. */
 export function SheetDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const recipe = findRecipe(id);
@@ -24,77 +25,77 @@ export function SheetDetailScreen() {
   const [servings, setServings] = useState(data.household.size);
   const [added, setAdded] = useState(false);
   const [sharing, setSharing] = useState(false);
-  const [open, setOpen] = useState<SheetKey | null>(null);
+  const scrollY = useRef(new Animated.Value(0)).current;
+  const slide = useRef(new Animated.Value(1)).current;
+  useEffect(() => { Animated.timing(slide, { toValue: 0, duration: 380, useNativeDriver: Platform.OS !== 'web' }).start(); }, [slide]);
   if (!recipe) return <Screen title="Recipe unavailable" back={() => router.back()}><Button label="Browse recipes" onPress={() => router.replace('/recipes')} /></Screen>;
   const p = recipePresentation[recipe.id];
   const title = p?.title ?? recipe.title;
-  const portionFactor = householdPortionFactor(data.household);
-  const n = recipe.nutrition;
   const g = (v: number | null | undefined) => v == null ? '—' : `${v}g`;
   const facts: { icon: IconName; value: string; label: string }[] = [
     { icon: 'whisk', value: p?.prep != null ? `${p.prep} mins` : '—', label: 'Prep Time' },
     { icon: 'chef', value: p?.cook != null ? `${p.cook} mins` : `${recipe.minutes} mins`, label: 'Cook Time' },
-    { icon: 'dollar', value: p?.priceMinor != null ? money(p.priceMinor) : '$—', label: 'Per serving' },
-    { icon: 'fire', value: p?.calories != null ? String(p.calories) : '—', label: 'Calories' },
+    { icon: 'dollar', value: p?.priceMinor != null ? money(p.priceMinor) : '$—', label: 'Est. Per serving' },
+    { icon: 'fire', value: p?.calories != null ? String(p.calories) : '—', label: 'Est. Calories' },
   ];
-  const categories = [...new Set(recipe.ingredients.map(i => i.aisle))];
-  const sections: { key: SheetKey; label: string; summary: string }[] = [
-    { key: 'ingredients', label: 'Ingredients', summary: `${recipe.ingredients.length} items · for ${servings} serving${servings === 1 ? '' : 's'}` },
-    { key: 'method', label: 'Method', summary: `${recipe.steps.length} steps` },
-    { key: 'nutrition', label: 'Nutrition', summary: `${p?.calories ?? '—'} kcal · ${g(n.proteinG)} protein per serving` },
-    { key: 'notes', label: 'Tools & notes', summary: p?.tools ?? 'Knife, cutting board, mixing bowl, and cookware' },
-  ];
-  return <Screen contentStyle={{ paddingTop: layout.recipeScreenTop }} footer={<RecipeActionBar recipe={recipe} servings={servings} setServings={setServings} onSaved={() => setAdded(true)} />}>
-    <View style={{ height: layout.heroPlate + space.lg - token('foundation.space.6') }}>
-      <View style={{ paddingTop: space.lg - token('foundation.space.6') }}><RecipeImage recipe={recipe} large /></View>
-      <Row style={{ position: 'absolute', top: 0, left: 0, right: 0, justifyContent: 'space-between' }}>
-        <IconButton name="back" label="Go back" onPress={() => router.canGoBack() ? router.back() : router.replace('/recipes')} />
-        <IconButton name="share" label="Share this recipe" onPress={() => setSharing(true)} />
-      </Row>
-    </View>
-    <Stack gap={space.xs}><Text role="display" accessibilityRole="header">{title}</Text><Text muted>{recipe.description}</Text></Stack>
-    <Row style={{ gap: 0 }}>{facts.map(fact => <Stack key={fact.label} gap={space.xxs} style={{ flex: 1, alignItems: 'center' }}>
-      <Icon name={fact.icon} color={colors.muted} /><Text muted>{fact.value}</Text><Text role="caption" muted>{fact.label}</Text>
-    </Stack>)}</Row>
-    <Stack gap={space.sm}>{sections.map(section => <Pressable key={section.key} accessibilityRole="button" accessibilityLabel={`${section.label}, ${section.summary}`} accessibilityHint="Opens a sheet" testID={`recipe-sheet-${section.key}`}
-      onPress={() => setOpen(section.key)} style={({ pressed }) => ({ backgroundColor: pressed ? token('semantic.color.action.secondary-pressed') : colors.card, borderRadius: radius.card, padding: token('component.card.padding') })}>
-      <Row style={{ justifyContent: 'space-between' }}>
-        <Stack gap={space.xxs} style={{ flex: 1 }}><Text role="body-strong">{section.label}</Text><Text role="small" muted numberOfLines={1}>{section.summary}</Text></Stack>
-        <Text muted>›</Text>
-      </Row>
-      {section.key === 'ingredients' ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.xs, paddingTop: space.sm }}>
-        {recipe.ingredients.map(i => <View key={i.foodId} style={{ width: layout.ingredientItem }}><FoodImage foodId={i.foodId} /></View>)}
-      </ScrollView> : null}
-    </Pressable>)}</Stack>
-
-    <Sheet visible={open === 'ingredients'} onClose={() => setOpen(null)} title="Ingredients" subtitle={`Quantities for ${servings} serving${servings === 1 ? '' : 's'}`} tall>
-      {categories.map(category => <Stack key={category} gap={space.sm}><Text role="body-strong">{category}</Text>
-        {recipe.ingredients.filter(i => i.aisle === category).map(item => <Row key={item.foodId} style={{ gap: space.md, alignItems: 'flex-start' }}>
-          <FoodImage foodId={item.foodId} />
-          <Stack gap={0} style={{ flex: 1 }}><Text role="body-strong">{item.label}</Text>{item.preparation ? <Text role="caption" muted>{item.preparation}</Text> : null}</Stack>
-          <Text muted>{ingredientQuantity({ ...item, amount: item.amount * servings * portionFactor / recipe.baseServings })}</Text>
-        </Row>)}
-      </Stack>)}
-    </Sheet>
-    <Sheet visible={open === 'method'} onClose={() => setOpen(null)} title="Method" subtitle={`${recipe.steps.length} steps`} tall>
-      {recipe.steps.map((step, i) => <Row key={step} style={{ alignItems: 'flex-start', gap: space.md }}>
-        <View style={{ width: space.lg, height: space.lg, borderRadius: radius.pill, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center' }}><Text role="caption" style={{ color: colors.onBrand }}>{i + 1}</Text></View>
-        <Text style={{ flex: 1 }}>{step}</Text>
-      </Row>)}
-    </Sheet>
-    <Sheet visible={open === 'nutrition'} onClose={() => setOpen(null)} title="Nutrition" subtitle="Estimated, per serving">
-      <Row style={{ alignItems: 'flex-start' }}>{[['Calories', p?.calories ?? '—'], ['Protein', g(n.proteinG)], ['Carbs', g(n.carbohydrateG)], ['Fat', g(n.fatG)]].map(([name, value]) =>
-        <Stack key={name} gap={space.xxs} style={{ flex: 1 }}><Text role="card">{value}</Text><Text role="caption" muted>{name}</Text></Stack>)}</Row>
-      <Text role="small" muted>Approximate values. Unavailable values are shown as —.</Text>
-    </Sheet>
-    <Sheet visible={open === 'notes'} onClose={() => setOpen(null)} title="Tools & notes">
-      <Stack gap={space.xs}><Text role="body-strong">Tools</Text><Text muted>{p?.tools ?? 'Knife, cutting board, mixing bowl, and cookware for this recipe.'}</Text></Stack>
-      {recipe.scalingNotes.length ? <Stack gap={space.xs}><Text role="body-strong">Serving notes</Text>{recipe.scalingNotes.map(note => <Text key={note} muted>{note}</Text>)}</Stack> : null}
-    </Sheet>
-
+  const n = recipe.nutrition;
+  const heroStyle = { opacity: scrollY.interpolate({ inputRange: [0, peek], outputRange: [1, 0.35], extrapolate: 'clamp' }),
+    transform: [{ scale: scrollY.interpolate({ inputRange: [0, peek], outputRange: [1, 0.92], extrapolate: 'clamp' }) }] };
+  return <View style={styles.root}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={styles.root}>
+      <View style={styles.column}>
+        <Animated.View style={[styles.hero, heroStyle]} pointerEvents="none"><RecipeImage recipe={recipe} large /></Animated.View>
+        <Animated.View style={[styles.root, { transform: [{ translateY: slide.interpolate({ inputRange: [0, 1], outputRange: [0, 640] }) }] }]}>
+          <Animated.ScrollView testID="recipe-sheet" showsVerticalScrollIndicator={false} scrollEventThrottle={16}
+            onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: Platform.OS !== 'web' })}>
+            <View style={{ height: peek }} />
+            <View style={styles.sheet}>
+              <View style={styles.grabber} />
+              <Text role="display" accessibilityRole="header">{title}</Text>
+              <Row style={{ gap: 0 }}>{facts.map((fact, i) => <View key={fact.label} style={{ flex: 1 }}>
+                <Stack gap={space.xxs} style={{ alignItems: 'center' }}><Icon name={fact.icon} color={colors.muted} /><Text muted>{fact.value}</Text><Text role="caption" muted>{fact.label}</Text></Stack>
+                {i < facts.length - 1 ? <View style={styles.factDivider} /> : null}
+              </View>)}</Row>
+              <Pressable accessibilityRole="button" accessibilityLabel={`Show all ingredients for ${title}`} accessibilityHint="Opens the full ingredients list" testID="recipe-ingredients-widget"
+                onPress={() => router.push({ pathname: '/recipes/ingredients', params: { id: recipe.id, servings } })}>
+                <Stack gap={space.sm}><Row style={{ justifyContent: 'space-between' }}><Text role="body-strong">Ingredients</Text><Text role="caption" muted>Show all</Text></Row>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.xs }}>
+                    {recipe.ingredients.map(i => <Stack key={i.foodId} gap={space.xs} style={{ width: layout.ingredientItem }}><FoodImage foodId={i.foodId} /><Text role="caption" muted numberOfLines={1}>{i.label}</Text></Stack>)}
+                  </ScrollView>
+                </Stack>
+              </Pressable>
+              <Stack gap={space.xs}><Text role="body-strong">Description</Text><Text muted>{recipe.description}</Text></Stack>
+              <Stack gap={space.xs}><Text role="body-strong">Tools</Text><Text muted>{p?.tools ?? 'Knife, cutting board, mixing bowl, and cookware for this recipe.'}</Text></Stack>
+              <Stack gap={space.xs}><Text role="body-strong">Nutrition Info</Text>
+                <Row>{[['Calories', p?.calories ?? '—'], ['Protein', g(n.proteinG)], ['Carbs', g(n.carbohydrateG)], ['Fat', g(n.fatG)]].map(([name, value]) => <Stack key={name} gap={space.xxs} style={{ flex: 1 }}><Text role="body-strong">{value}</Text><Text role="caption" muted>{name}</Text></Stack>)}</Row>
+                <Text role="small" muted>Per serving · Unavailable values shown as —</Text></Stack>
+              <Stack gap={space.sm}><Text role="body-strong">Method</Text>{recipe.steps.map((step, i) => <Stack key={step} gap={space.xs}><Text role="label">{i + 1} · Step {i + 1}</Text><Text muted>{step}</Text></Stack>)}</Stack>
+              {recipe.scalingNotes.length ? <Stack gap={space.xs}><Text role="body-strong">Serving notes</Text>{recipe.scalingNotes.map(note => <Text key={note} muted>{note}</Text>)}</Stack> : null}
+            </View>
+          </Animated.ScrollView>
+        </Animated.View>
+        <View style={styles.topBar} pointerEvents="box-none">
+          <IconButton name="back" label="Go back" onPress={() => router.canGoBack() ? router.back() : router.replace('/recipes')} />
+          <IconButton name="share" label="Share this recipe" onPress={() => setSharing(true)} />
+        </View>
+      </View>
+    </SafeAreaView>
+    <SafeAreaView edges={['bottom']} style={styles.footer}><View style={styles.footerInner}><RecipeActionBar recipe={recipe} servings={servings} setServings={setServings} onSaved={() => setAdded(true)} /></View></SafeAreaView>
     {added ? <AddToPlan recipe={recipe} onClose={() => setAdded(false)} servings={servings} /> : null}
     <Dialog visible={sharing} title="Share this recipe" onClose={() => setSharing(false)}><Text>{title}</Text>
       <Button label={data.savedRecipeIds.includes(recipe.id) ? 'Remove saved recipe' : 'Save recipe'} disabled={busy} onPress={() => void change(d => ({ ...d, savedRecipeIds: d.savedRecipeIds.includes(recipe.id) ? d.savedRecipeIds.filter(i => i !== recipe.id) : [...d.savedRecipeIds, recipe.id] }))} />
       <Button label="Back to recipe" variant="secondary" onPress={() => setSharing(false)} /></Dialog>
-  </Screen>;
+  </View>;
 }
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: colors.canvas },
+  column: { flex: 1, width: '100%', maxWidth: layout.canvasWidth, alignSelf: 'center' },
+  hero: { position: 'absolute', top: layout.recipeScreenTop - space.lg, left: 0, right: 0 },
+  topBar: { flexDirection: 'row', alignItems: 'center', position: 'absolute', top: space.xs, left: space.gutter, right: space.gutter, justifyContent: 'space-between' },
+  sheet: { backgroundColor: colors.card, borderTopLeftRadius: radius.card * 1.5, borderTopRightRadius: radius.card * 1.5, paddingHorizontal: space.gutter, paddingTop: space.sm,
+    paddingBottom: space.xxl * 2, gap: token('component.screen.section-gap'), minHeight: 900, ...shadow },
+  grabber: { alignSelf: 'center', width: space.xxl, height: space.xxs, borderRadius: radius.pill, backgroundColor: colors.border },
+  factDivider: { position: 'absolute', right: 0, top: space.md + token('foundation.space.2'), height: space.xl, width: token('component.divider.width'), backgroundColor: colors.border },
+  footer: { backgroundColor: colors.card, alignItems: 'center' },
+  footerInner: { width: '100%', maxWidth: layout.canvasWidth, padding: token('component.action-bar.padding') },
+});

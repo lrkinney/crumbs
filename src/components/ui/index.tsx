@@ -154,22 +154,6 @@ export function Dialog({ title, children, visible, onClose }: PropsWithChildren<
     </KeyboardAvoidingView>
   </Modal>;
 }
-/** Bottom page sheet: slides up over the screen, grabber + title + Done, scrolls its content. Web-safe (RN Modal). */
-export function Sheet({ title, subtitle, children, visible, onClose, tall }: PropsWithChildren<{ title: string; subtitle?: string; visible: boolean; onClose: () => void; tall?: boolean }>) {
-  return <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-    <View style={styles.sheetBackdrop}>
-      <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close sheet" testID="sheet-backdrop" />
-      <View style={[styles.sheet, tall && { height: '85%' }]} accessibilityViewIsModal>
-        <View style={styles.grabber} />
-        <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start', paddingHorizontal: space.gutter, paddingBottom: space.sm }}>
-          <Stack gap={space.xxs} style={{ flex: 1 }}><Text role="section" accessibilityRole="header">{title}</Text>{subtitle ? <Text role="small" muted>{subtitle}</Text> : null}</Stack>
-          <Button label="Done" variant="ghost" compact onPress={onClose} />
-        </Row>
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: space.gutter, paddingBottom: space.xxl, gap: space.md }}>{children}</ScrollView>
-      </View>
-    </View>
-  </Modal>;
-}
 export const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   card: { padding: token('component.card.padding'), gap: token('component.card.gap'), borderRadius: radius.card, backgroundColor: colors.card },
@@ -185,9 +169,6 @@ export const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: `rgba(0,0,0,${token('component.dialog.backdrop.opacity')})`, alignItems: 'center', justifyContent: 'center' },
   dialogSafe: { width: '100%', maxWidth: layout.canvasWidth, maxHeight: '95%', padding: space.sm },
   dialog: { backgroundColor: colors.canvas, padding: space.gutter, borderRadius: radius.control, flexShrink: 1 },
-  sheetBackdrop: { flex: 1, backgroundColor: `rgba(0,0,0,${token('component.dialog.backdrop.opacity')})`, justifyContent: 'flex-end', alignItems: 'center' },
-  sheet: { width: '100%', maxWidth: layout.canvasWidth, maxHeight: '90%', backgroundColor: colors.canvas, borderTopLeftRadius: radius.card, borderTopRightRadius: radius.card, paddingTop: space.xs },
-  grabber: { alignSelf: 'center', width: space.xxl, height: space.xxs, borderRadius: radius.pill, backgroundColor: colors.border, marginBottom: space.sm },
 });
 
 export const textStyles: Record<string, TextStyle> = { link: { color: colors.brand, textDecorationLine: 'underline' } };
