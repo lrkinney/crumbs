@@ -9,7 +9,7 @@ Figma: `CRUMBS/Navigation/StickyHeader` (component set, section "10 · Screen ch
 | State | Surface | Title | Button chips + shadow |
 |---|---|---|---|
 | Top | 0% | 0% | 100% |
-| Stuck | 100% (`surface/subtle`, 1 px bottom border) | 100% | 0% (icons stay) |
+| Stuck | 100% (`surface/subtle` with the `elevation/soft` drop shadow, no stroke) | 100% | 0% (icons stay) |
 
 Padding: status inset + 8 above, 8 below (Figma shows the inset as 64 px), 20 px gutter, 12 px between each 48 px button and the title. The title is one line, centred, ellipsised.
 

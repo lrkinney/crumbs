@@ -118,7 +118,7 @@ const styles = StyleSheet.create({
   column: { flex: 1, width: '100%', maxWidth: layout.canvasWidth, alignSelf: 'center' },
   hero: { position: 'absolute', top: layout.recipeScreenTop - space.lg, left: 0, right: 0 },
   header: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 10 },
-  headerSurface: { backgroundColor: colors.subtle, borderBottomWidth: token('semantic.border.default'), borderBottomColor: colors.border },
+  headerSurface: { backgroundColor: colors.subtle, ...shadow },
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, width: '100%', maxWidth: layout.canvasWidth, alignSelf: 'center', paddingHorizontal: space.gutter, paddingBottom: space.xs },
   headerButton: { width: token('component.control.min-height'), height: token('component.control.min-height'), alignItems: 'center', justifyContent: 'center' },
   headerChip: { backgroundColor: colors.subtle, borderRadius: radius.control },
