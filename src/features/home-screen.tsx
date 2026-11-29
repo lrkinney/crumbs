@@ -25,7 +25,7 @@ export function HomeScreen() {
       <DayPlan date={date} today={today} meals={onDate} />
     </Stack>
     <Stack gap={space.xl}>
-      <Stack gap={space.xs}><Text role="label" style={{ color: colors.brand }}>PROPOSED</Text><WeeklyBudgetV2 days={days} budgetMinor={budget} today={today} /></Stack>
+      <Stack gap={space.xs}><Text role="label" style={{ color: colors.brand }}>PROPOSED</Text><WeeklyBudgetV2 days={days} budgetMinor={budget} today={today} date={date} /></Stack>
       <Stack gap={space.xs}><Text role="label" muted>CURRENT</Text><WeeklyBudget days={days} budgetMinor={budget} /></Stack>
     </Stack>
     {planned.length ? <Stack gap={space.sm}>
