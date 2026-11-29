@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Animated, Platform, Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import { FoodImage } from '@/components/food-image';
@@ -27,7 +27,13 @@ export function SheetDetailScreen() {
   const [sharing, setSharing] = useState(false);
   const scrollY = useRef(new Animated.Value(0)).current;
   const slide = useRef(new Animated.Value(1)).current;
-  useEffect(() => { Animated.timing(slide, { toValue: 0, duration: 380, useNativeDriver: Platform.OS !== 'web' }).start(); }, [slide]);
+  const scroller = useRef<ScrollViewInstance>(null);
+  const [settled, setSettled] = useState(false);
+  // Hold the page at the top while it slides in, so stray scroll momentum or a restored offset can't pull the sheet over the plate.
+  useEffect(() => {
+    scroller.current?.scrollTo({ y: 0, animated: false });
+    Animated.timing(slide, { toValue: 0, duration: 380, useNativeDriver: Platform.OS !== 'web' }).start(() => { scroller.current?.scrollTo({ y: 0, animated: false }); setSettled(true); });
+  }, [slide]);
   if (!recipe) return <Screen title="Recipe unavailable" back={() => router.back()}><Button label="Browse recipes" onPress={() => router.replace('/recipes')} /></Screen>;
   const p = recipePresentation[recipe.id];
   const title = p?.title ?? recipe.title;
@@ -47,11 +53,10 @@ export function SheetDetailScreen() {
       <View style={styles.column}>
         <Animated.View style={[styles.hero, heroStyle]} pointerEvents="none"><RecipeImage recipe={recipe} large /></Animated.View>
         <Animated.View style={[styles.layer, { transform: [{ translateY: slide.interpolate({ inputRange: [0, 1], outputRange: [0, 640] }) }] }]}>
-          <Animated.ScrollView testID="recipe-sheet" showsVerticalScrollIndicator={false} scrollEventThrottle={16}
+          <Animated.ScrollView ref={scroller} scrollEnabled={settled} testID="recipe-sheet" showsVerticalScrollIndicator={false} scrollEventThrottle={16}
             style={styles.layer} onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: false })}>
             <View style={{ height: peek }} />
             <Animated.View style={[styles.sheet, { backgroundColor: surface }]}>
-              <View style={styles.grabber} />
               <Text role="display" accessibilityRole="header">{title}</Text>
               <Row style={{ gap: 0 }}>{facts.map((fact, i) => <View key={fact.label} style={{ flex: 1 }}>
                 <Stack gap={space.xxs} style={{ alignItems: 'center' }}><Icon name={fact.icon} color={colors.muted} /><Text muted>{fact.value}</Text><Text role="caption" muted>{fact.label}</Text></Stack>
@@ -94,9 +99,8 @@ const styles = StyleSheet.create({
   column: { flex: 1, width: '100%', maxWidth: layout.canvasWidth, alignSelf: 'center' },
   hero: { position: 'absolute', top: layout.recipeScreenTop - space.lg, left: 0, right: 0 },
   topBar: { flexDirection: 'row', alignItems: 'center', position: 'absolute', top: space.xs, left: space.gutter, right: space.gutter, justifyContent: 'space-between' },
-  sheet: { borderTopLeftRadius: radius.card * 1.5, borderTopRightRadius: radius.card * 1.5, paddingHorizontal: space.gutter, paddingTop: space.sm,
+  sheet: { borderTopLeftRadius: radius.card * 1.5, borderTopRightRadius: radius.card * 1.5, paddingHorizontal: space.gutter, paddingTop: space.lg,
     paddingBottom: space.xxl * 2, gap: token('component.screen.section-gap'), minHeight: 900 },
-  grabber: { alignSelf: 'center', width: space.xxl, height: space.xxs, borderRadius: radius.pill, backgroundColor: colors.border },
   factDivider: { position: 'absolute', right: 0, top: space.md + token('foundation.space.2'), height: space.xl, width: token('component.divider.width'), backgroundColor: colors.border },
   footer: { alignItems: 'center' },
   footerInner: { width: '100%', maxWidth: layout.canvasWidth, padding: token('component.action-bar.padding') },
