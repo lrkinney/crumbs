@@ -1,1 +1,1 @@
-export { DetailScreen as default } from '@/features/recipes/detail-screen';
+export { SheetDetailScreen as default } from '@/features/recipes/detail-sheets-screen';
