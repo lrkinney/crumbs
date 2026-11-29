@@ -9,7 +9,7 @@ import { recipePresentation } from '@/fixtures/recipe-presentation';
 import { useApp } from '@/state/app-state';
 import { money } from '@/services/planning';
 import { AddToPlan } from '@/features/planning/add-to-plan';
-import { colors, radius, shadow, space, token } from '@/theme';
+import { colors, radius, space, token } from '@/theme';
 import { layout } from '@/theme/layout';
 import { RecipeImage } from './recipe-card';
 import { RecipeActionBar } from './detail-screen';
@@ -39,17 +39,18 @@ export function SheetDetailScreen() {
     { icon: 'fire', value: p?.calories != null ? String(p.calories) : '—', label: 'Est. Calories' },
   ];
   const n = recipe.nutrition;
+  const surface = scrollY.interpolate({ inputRange: [0, peek * 0.7], outputRange: [colors.canvas, colors.card], extrapolate: 'clamp' });
   const heroStyle = { opacity: scrollY.interpolate({ inputRange: [0, peek], outputRange: [1, 0.35], extrapolate: 'clamp' }),
     transform: [{ scale: scrollY.interpolate({ inputRange: [0, peek], outputRange: [1, 0.92], extrapolate: 'clamp' }) }] };
   return <View style={styles.root}>
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.root}>
       <View style={styles.column}>
         <Animated.View style={[styles.hero, heroStyle]} pointerEvents="none"><RecipeImage recipe={recipe} large /></Animated.View>
-        <Animated.View style={[styles.root, { transform: [{ translateY: slide.interpolate({ inputRange: [0, 1], outputRange: [0, 640] }) }] }]}>
+        <Animated.View style={[styles.layer, { transform: [{ translateY: slide.interpolate({ inputRange: [0, 1], outputRange: [0, 640] }) }] }]}>
           <Animated.ScrollView testID="recipe-sheet" showsVerticalScrollIndicator={false} scrollEventThrottle={16}
-            onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: Platform.OS !== 'web' })}>
+            style={styles.layer} onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: false })}>
             <View style={{ height: peek }} />
-            <View style={styles.sheet}>
+            <Animated.View style={[styles.sheet, { backgroundColor: surface }]}>
               <View style={styles.grabber} />
               <Text role="display" accessibilityRole="header">{title}</Text>
               <Row style={{ gap: 0 }}>{facts.map((fact, i) => <View key={fact.label} style={{ flex: 1 }}>
@@ -71,7 +72,7 @@ export function SheetDetailScreen() {
                 <Text role="small" muted>Per serving · Unavailable values shown as —</Text></Stack>
               <Stack gap={space.sm}><Text role="body-strong">Method</Text>{recipe.steps.map((step, i) => <Stack key={step} gap={space.xs}><Text role="label">{i + 1} · Step {i + 1}</Text><Text muted>{step}</Text></Stack>)}</Stack>
               {recipe.scalingNotes.length ? <Stack gap={space.xs}><Text role="body-strong">Serving notes</Text>{recipe.scalingNotes.map(note => <Text key={note} muted>{note}</Text>)}</Stack> : null}
-            </View>
+            </Animated.View>
           </Animated.ScrollView>
         </Animated.View>
         <View style={styles.topBar} pointerEvents="box-none">
@@ -80,7 +81,7 @@ export function SheetDetailScreen() {
         </View>
       </View>
     </SafeAreaView>
-    <SafeAreaView edges={['bottom']} style={styles.footer}><View style={styles.footerInner}><RecipeActionBar recipe={recipe} servings={servings} setServings={setServings} onSaved={() => setAdded(true)} /></View></SafeAreaView>
+    <Animated.View style={{ backgroundColor: surface }}><SafeAreaView edges={['bottom']} style={styles.footer}><View style={styles.footerInner}><RecipeActionBar recipe={recipe} servings={servings} setServings={setServings} onSaved={() => setAdded(true)} /></View></SafeAreaView></Animated.View>
     {added ? <AddToPlan recipe={recipe} onClose={() => setAdded(false)} servings={servings} /> : null}
     <Dialog visible={sharing} title="Share this recipe" onClose={() => setSharing(false)}><Text>{title}</Text>
       <Button label={data.savedRecipeIds.includes(recipe.id) ? 'Remove saved recipe' : 'Save recipe'} disabled={busy} onPress={() => void change(d => ({ ...d, savedRecipeIds: d.savedRecipeIds.includes(recipe.id) ? d.savedRecipeIds.filter(i => i !== recipe.id) : [...d.savedRecipeIds, recipe.id] }))} />
@@ -89,13 +90,14 @@ export function SheetDetailScreen() {
 }
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.canvas },
+  layer: { flex: 1, backgroundColor: 'transparent' },
   column: { flex: 1, width: '100%', maxWidth: layout.canvasWidth, alignSelf: 'center' },
   hero: { position: 'absolute', top: layout.recipeScreenTop - space.lg, left: 0, right: 0 },
   topBar: { flexDirection: 'row', alignItems: 'center', position: 'absolute', top: space.xs, left: space.gutter, right: space.gutter, justifyContent: 'space-between' },
-  sheet: { backgroundColor: colors.card, borderTopLeftRadius: radius.card * 1.5, borderTopRightRadius: radius.card * 1.5, paddingHorizontal: space.gutter, paddingTop: space.sm,
-    paddingBottom: space.xxl * 2, gap: token('component.screen.section-gap'), minHeight: 900, ...shadow },
+  sheet: { borderTopLeftRadius: radius.card * 1.5, borderTopRightRadius: radius.card * 1.5, paddingHorizontal: space.gutter, paddingTop: space.sm,
+    paddingBottom: space.xxl * 2, gap: token('component.screen.section-gap'), minHeight: 900 },
   grabber: { alignSelf: 'center', width: space.xxl, height: space.xxs, borderRadius: radius.pill, backgroundColor: colors.border },
   factDivider: { position: 'absolute', right: 0, top: space.md + token('foundation.space.2'), height: space.xl, width: token('component.divider.width'), backgroundColor: colors.border },
-  footer: { backgroundColor: colors.card, alignItems: 'center' },
+  footer: { alignItems: 'center' },
   footerInner: { width: '100%', maxWidth: layout.canvasWidth, padding: token('component.action-bar.padding') },
 });
