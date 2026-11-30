@@ -5,7 +5,6 @@ import { Button, Stack, Text } from '@/components/ui';
 import { AppScreen } from '@/components/app-screen';
 import { PlateWheel, type WheelPlate } from '@/components/plate-wheel';
 import { QuietRow } from '@/features/home/home-hero';
-import { CitrusBudget } from '@/features/home/citrus-wheel';
 import { WeeklyBudgetV2 } from '@/features/home/weekly-budget-v2';
 import { PlanCalendar } from '@/features/planning/plan-calendar';
 import { emptyPlate, recipePlate } from '@/features/recipes/recipe-card';
@@ -69,14 +68,7 @@ export function HomeScreen() {
       </Stack>
       {action}
     </Stack>
-    <Stack gap={space.xs}>
-      <Text role="label" style={{ color: colors.brand }}>PROPOSED</Text>
-      <CitrusBudget days={days} budgetMinor={budget} today={today} selected={selected} onSelect={i => setDate(days[i].date)} plate={plates[selected].source} titles={titles} />
-    </Stack>
-    <Stack gap={space.xs}>
-      <Text role="label" muted>CURRENT</Text>
-      <WeeklyBudgetV2 days={days} budgetMinor={budget} today={today} date={date} titles={titles} onSelectDate={setDate} />
-    </Stack>
+    <WeeklyBudgetV2 days={days} budgetMinor={budget} today={today} date={date} titles={titles} onSelectDate={setDate} />
     <Stack gap={0}>
       {planned.length ? <QuietRow title="Your week is ready" description="Review meals and your grocery list" onPress={() => router.navigate('/plan')} /> : null}
       <QuietRow title="Use it while it’s fresh" description={`${data.pantry[0]?.label ?? 'Your pantry'} · check what you have`} onPress={() => router.navigate('/pantry')} />
