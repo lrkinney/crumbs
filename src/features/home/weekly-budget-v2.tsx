@@ -47,13 +47,13 @@ function Key({ children, swatch }: { children: string; swatch: 'spent' | 'planne
   return <Row style={{ gap: space.xs }}><View style={[{ width: space.sm, height: space.sm, borderRadius: 3 }, style]} /><Text role="caption" muted>{children}</Text></Row>;
 }
 
-export function WeeklyBudgetV2({ days, budgetMinor, today, date, compact, titles }: { days: BudgetDay[]; budgetMinor: number; today: string; date: string; compact?: boolean; titles?: Record<string, string[]> }) {
+export function WeeklyBudgetV2({ days, budgetMinor, today, date, compact, titles, onSelectDate }: { days: BudgetDay[]; budgetMinor: number; today: string; date: string; compact?: boolean; titles?: Record<string, string[]>; onSelectDate?: (date: string) => void }) {
   const indexOf = (d: string) => days.findIndex(day => day.date === d);
   const todayIndex = indexOf(today);
   const [picked, setPicked] = useState<number | null>(null);
-  // Follow the calendar above when it changes day; tapping here only changes this chart's readout.
+  // Follow the calendar above when it changes day; tapping here only changes this chart's readout, unless `onSelectDate` makes the date shared.
   useEffect(() => setPicked(null), [date]);
-  const selected = picked ?? (indexOf(date) >= 0 ? indexOf(date) : Math.max(0, todayIndex));
+  const selected = (onSelectDate ? null : picked) ?? (indexOf(date) >= 0 ? indexOf(date) : Math.max(0, todayIndex));
   const spent = days.reduce((s, d) => s + d.spentMinor, 0);
   const planned = days.reduce((s, d) => s + d.plannedMinor, 0);
   const total = spent + planned;
@@ -84,7 +84,7 @@ export function WeeklyBudgetV2({ days, budgetMinor, today, date, compact, titles
           {days.map((d, i) => {
             const isSelected = i === selected;
             const label = `${longDate.format(noon(d.date))}: ${money(d.spentMinor)} spent, ${money(d.plannedMinor)} planned, ${money(d.allowanceMinor)} allowance${d.overMinor > 0 ? `, ${money(d.overMinor)} over` : ''}`;
-            return <Pressable key={d.date} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: isSelected }} onPress={() => setPicked(i)} style={{ flex: 1, alignItems: 'center' }}>
+            return <Pressable key={d.date} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: isSelected }} onPress={() => onSelectDate ? onSelectDate(d.date) : setPicked(i)} style={{ flex: 1, alignItems: 'center' }}>
               <Bar size={sizes[i]} />
               <View style={{ height: space.xs, width: '100%', borderTopWidth: token('semantic.border.default'), borderTopColor: colors.border }} />
               <View style={{ width: '100%', minHeight: token('component.button.height.large'), alignItems: 'center', justifyContent: 'center', gap: space.xxs, borderRadius: radius.control, backgroundColor: isSelected ? colors.brand : 'transparent' }}>
