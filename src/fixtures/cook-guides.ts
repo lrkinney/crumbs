@@ -15,13 +15,15 @@ export type CookAction =
 
 export interface StepIngredient { foodId: string; part?: number }
 export interface PrepAhead { store: string; days: number }
-export interface CookStep { id: string; title: string; text: string; action: CookAction; uses?: StepIngredient[]; timer?: number; ahead?: PrepAhead }
+/** Heat for a step: an oven temperature, or a burner level. Shown as the step's visual instead of an animation. */
+export type StepHeat = { kind: 'oven'; temp: string } | { kind: 'stove'; level: 'low' | 'medium' | 'high' };
+export interface CookStep { id: string; title: string; text: string; action: CookAction; uses?: StepIngredient[]; timer?: number; ahead?: PrepAhead; heat?: StepHeat; done?: string }
 export interface CookGuide { recipeId: string; steps: CookStep[] }
 
 const FRIDGE = (what: string, days: number): PrepAhead => ({ store: `Fridge, ${what}, up to ${days} ${days === 1 ? 'day' : 'days'}`, days });
 const MINCE_GARLIC: Omit<CookStep, 'id'> = { title: 'Mince the garlic', action: 'mince', text: 'Peel the {garlic} and chop it very finely.', uses: [{ foodId: 'garlic' }], ahead: FRIDGE('covered', 2) };
 
-export const cookGuides: Record<string, CookGuide> = {
+const guides: Record<string, CookGuide> = {
   'honey-sriracha-chicken': { recipeId: 'honey-sriracha-chicken', steps: [
     { id: 'garlic', ...MINCE_GARLIC },
     { id: 'sauce', title: 'Whisk the sauce', action: 'whisk', text: 'Whisk the {honey}, {sriracha}, {coconut-aminos}, {lime-juice} and {garlic} together in a small bowl.',
@@ -83,3 +85,27 @@ export const cookGuides: Record<string, CookGuide> = {
     { id: 'build', title: 'Build the toasts', action: 'assemble', text: 'Spread the toast with the lemon yogurt, then top with the chicken, {tomato}, crumbled {feta} and {parsley}. Serve straight away.', uses: [{ foodId: 'feta' }] },
   ] },
 };
+
+const stove = (level: 'low' | 'medium' | 'high'): StepHeat => ({ kind: 'stove', level });
+/** Heat and "what done looks like", by `recipeId/stepId`. */
+const extras: Record<string, Pick<CookStep, 'heat' | 'done'>> = {
+  'honey-sriracha-chicken/garlic': { done: 'Very fine, no big pieces' },
+  'honey-sriracha-chicken/rice': { heat: stove('low'), done: 'Tender, all the water absorbed' },
+  'honey-sriracha-chicken/chicken': { heat: stove('medium'), done: '165°F / 74°C in the thickest part' },
+  'honey-sriracha-chicken/greens': { heat: stove('medium'), done: 'Bright green and just tender' },
+  'honey-sriracha-chicken/glaze': { heat: stove('medium'), done: 'Sticky and glossy' },
+  'chicken-souvlaki/oven': { heat: { kind: 'oven', temp: '425°F / 220°C' } },
+  'chicken-souvlaki/roast': { heat: { kind: 'oven', temp: '425°F / 220°C' }, done: '165°F / 74°C, golden at the edges' },
+  'chicken-souvlaki/pita': { heat: stove('medium'), done: 'Warm and a little puffed' },
+  'tomato-lentil-ratatouille/onion': { heat: stove('medium'), done: 'Soft and see-through' },
+  'tomato-lentil-ratatouille/veg': { heat: stove('medium'), done: 'Starting to soften' },
+  'tomato-lentil-ratatouille/simmer': { heat: stove('low'), done: 'Vegetables tender, everything hot' },
+  'tofu-piccata/pasta': { heat: stove('high'), done: 'Tender with a little bite' },
+  'tofu-piccata/tofu': { heat: stove('medium'), done: 'Golden on both sides' },
+  'tofu-piccata/zucchini': { heat: stove('medium'), done: 'Tender with golden edges' },
+  'tofu-piccata/sauce': { heat: stove('medium'), done: 'Bubbling and slightly thicker' },
+  'spiced-chicken-feta-toasts/cook': { heat: stove('medium'), done: '165°F / 74°C in the thickest piece' },
+  'spiced-chicken-feta-toasts/toast': { done: 'Golden and crisp' },
+};
+export const cookGuides: Record<string, CookGuide> = Object.fromEntries(Object.entries(guides).map(([id, g]) => [id,
+  { ...g, steps: g.steps.map(step => ({ ...step, ...extras[`${id}/${step.id}`] })) }]));

@@ -4,6 +4,8 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, { Easing, cancelAnimation, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { AppScreen } from '@/components/app-screen';
+import { FoodImage } from '@/components/food-image';
+import { StepVisual } from '@/features/cook/step-visual';
 import { Button, Dialog, Icon, IconButton, Row, Stack, Text } from '@/components/ui';
 import { budgetColors } from '@/components/ui/budget-breakdown';
 import { warningText } from '@/components/budget-dock';
@@ -187,32 +189,43 @@ function Pager({ count, index, onChange, children }: { count: number; index: num
 function StepPage({ step, meal, recipe, prepped, authored, timers, onSwap }: { step: CookStep; meal: Meal; recipe: Recipe; prepped: boolean; authored: boolean; timers: ReturnType<typeof useTimers>; onSwap: (foodId: string) => void }) {
   const uses = stepUses(step, meal);
   const t = timers.timers[step.id], left = timers.left(step.id);
+  const [detail, setDetail] = useState<string | null>(null);
+  const open = uses.find(u => u.foodId === detail);
   return <ScrollView contentContainerStyle={{ width: '100%', maxWidth: layout.canvasWidth, alignSelf: 'center', padding: space.gutter, paddingBottom: space.xxl, gap: space.lg }}>
-    {/* Slot for the step's looping animation (one per action, coming later). */}
-    <View accessible={false} style={{ width: '100%', aspectRatio: 16 / 10, borderRadius: radius.card, backgroundColor: colors.subtle, alignItems: 'center', justifyContent: 'center', gap: space.xxs }}>
-      <Text role="label" muted style={{ letterSpacing: 1.5 }}>{step.action.toUpperCase()}</Text>
-      <Text role="caption" muted>Animation coming soon</Text>
-    </View>
+    <StepVisual step={step} ids={uses.map(u => u.trackId ?? u.foodId)} left={left} total={step.timer ? step.timer * 60000 : undefined} finished={t?.done} />
     {prepped ? <Row style={{ gap: space.xs }}><Icon name="check" size={18} color={colors.brand} /><Text role="label" style={{ color: colors.brand }}>Done on prep day</Text></Row> : null}
     <Stack gap={space.sm}>
       <Text role="title" accessibilityRole="header">{step.title}</Text>
       <Text style={{ ...typography.body, fontSize: 18, lineHeight: 27, color: colors.ink }}>{stepText(step, recipe, meal)}</Text>
       {!authored ? <Text role="caption" muted>Detailed steps for this recipe are on the way.</Text> : null}
     </Stack>
-    {step.timer ? <Row style={{ gap: space.md, alignItems: 'center' }}>
-      <Text role="title" style={{ fontVariant: ['tabular-nums'], minWidth: 96 }}>{t?.done ? 'Done' : clock(left ?? step.timer * 60000)}</Text>
+    {step.done ? <Row style={{ gap: space.sm, alignItems: 'flex-start', backgroundColor: colors.subtle, borderRadius: radius.control, padding: space.md }}>
+      <Icon name="check" size={18} color={colors.brand} />
+      <Stack gap={0} style={{ flex: 1 }}><Text role="label-small" muted>DONE WHEN</Text><Text role="body-strong">{step.done}</Text></Stack>
+    </Row> : null}
+    {step.timer ? <Row style={{ gap: space.sm }}>
       {t?.endsAt ? <Button compact label="Pause" variant="secondary" onPress={() => timers.pause(step.id)} />
         : <Button compact label={t && !t.done ? 'Resume' : `Start ${step.timer} min timer`} onPress={() => timers.start(step.id, step.timer!)} />}
       {t ? <Button compact label="Reset" variant="ghost" onPress={() => timers.reset(step.id)} /> : null}
     </Row> : null}
-    {uses.length ? <Stack gap={space.xs}>
+    {uses.length ? <Stack gap={space.sm}>
       <Text role="body-strong">You’ll need</Text>
-      {uses.map(u => <Row key={u.foodId} style={{ gap: space.sm, paddingVertical: space.xs, borderBottomWidth: token('semantic.border.default'), borderBottomColor: colors.border }}>
-        <Stack gap={0} style={{ flex: 1 }}><Text>{u.label}</Text>{u.swapped ? <Text role="caption" muted>instead of {u.original.toLowerCase()}</Text> : null}</Stack>
-        <Text role="body-strong">{qty(u)}</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel={`Swap ${u.label}`} hitSlop={space.xs} onPress={() => onSwap(u.foodId)}><Text role="label" style={{ color: colors.brand }}>Swap</Text></Pressable>
-      </Row>)}
+      <Row style={{ gap: space.sm, flexWrap: 'wrap' }}>{uses.map(u => <Pressable key={u.foodId} accessibilityRole="button" accessibilityLabel={`${u.label}, ${qty(u)}. Details`} onPress={() => setDetail(u.foodId)}
+        style={({ pressed }) => ({ width: 100, alignItems: 'center', gap: space.xxs, paddingVertical: space.sm, paddingHorizontal: space.xs, borderRadius: radius.card, backgroundColor: colors.card, opacity: pressed ? 0.6 : 1 })}>
+        <FoodImage foodId={u.trackId ?? u.foodId} size={64} />
+        <Text role="small" numberOfLines={2} style={{ textAlign: 'center' }}>{u.label}</Text>
+        <Text role="label-small" muted>{qty(u)}</Text>
+        {u.swapped ? <View style={{ position: 'absolute', top: space.xs, right: space.xs, width: 8, height: 8, borderRadius: 4, backgroundColor: colors.brand }} /> : null}
+      </Pressable>)}</Row>
     </Stack> : null}
+    <Dialog visible={!!open} title={open?.label ?? ''} onClose={() => setDetail(null)}>
+      {open ? <Stack gap={space.md} style={{ alignItems: 'center' }}>
+        <FoodImage foodId={open.trackId ?? open.foodId} size={120} />
+        <Text role="title">{qty(open)}</Text>
+        {open.swapped ? <Text muted>Instead of {open.original.toLowerCase()}</Text> : <Text muted>Scaled to {meal.servings} {meal.servings === 1 ? 'serving' : 'servings'}</Text>}
+      </Stack> : null}
+      <Button label="Swap this ingredient" variant="ghost" onPress={() => { const id = detail!; setDetail(null); onSwap(id); }} />
+    </Dialog>
   </ScrollView>;
 }
 

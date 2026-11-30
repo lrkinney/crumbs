@@ -13,9 +13,10 @@ const images: Record<string, number> = {
   'lime-juice': require('../../assets/crumbs/crumbs-ingredient-image-lime-juice-195-2200.png'),
   garlic: require('../../assets/crumbs/crumbs-ingredient-image-garlic-195-2201.png'),
 };
-export function FoodImage({ foodId }: { foodId: string }) {
-  if (!images[foodId]) return <View style={{ width: layout.ingredientPhoto, height: layout.ingredientPhoto, alignItems: 'center', justifyContent: 'center' }}><Icon name="vegetarianFood32" size={32} color={colors.muted} /></View>;
-  return <Image source={images[foodId]} style={{ width: layout.ingredientPhoto, height: layout.ingredientPhoto }} contentFit="contain" accessible={false} />;
+export const hasFoodImage = (foodId: string) => !!images[foodId];
+export function FoodImage({ foodId, size = layout.ingredientPhoto }: { foodId: string; size?: number }) {
+  if (!images[foodId]) return <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}><Icon name="vegetarianFood32" size={Math.min(32, size / 2)} color={colors.muted} /></View>;
+  return <Image source={images[foodId]} style={{ width: size, height: size }} contentFit="contain" accessible={false} />;
 }
 export function FoodChevron() {
   // Native borders keep this navigation cue visible without an SVG image decoder.
