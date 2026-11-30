@@ -42,7 +42,8 @@ export function ReceiptSheet({ visible, onClose }: { visible: boolean; onClose: 
   const FULL = insets.top + space.sm, HALF = Math.round(height * 0.36);
   const top = useSharedValue(height);
   const startTop = useRef(0);
-  const sheetWidth = Math.min(width, layout.canvasWidth);
+  // Edge to edge on phones (the app column is 402 wide, and phones can be wider than that); only a wide desktop window keeps the column width.
+  const sheetWidth = width <= 600 ? width : Math.min(width, layout.canvasWidth);
 
   useEffect(() => {
     if (!visible) return;
@@ -89,7 +90,7 @@ export function ReceiptSheet({ visible, onClose }: { visible: boolean; onClose: 
   return <Modal visible={visible} transparent animationType="none" onRequestClose={() => settle(height)}>
     <View style={{ flex: 1, alignItems: 'center' }}>
       <Pressable style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.35)' }} accessibilityRole="button" accessibilityLabel="Close the receipt" onPress={() => settle(height)} />
-      <Animated.View accessibilityViewIsModal style={[{ position: 'absolute', bottom: 0, width: '100%', maxWidth: layout.canvasWidth, backgroundColor: colors.card,
+      <Animated.View accessibilityViewIsModal style={[{ position: 'absolute', bottom: 0, width: sheetWidth, backgroundColor: colors.card,
         boxShadow: [{ offsetX: 0, offsetY: -4, blurRadius: 18, color: 'rgba(0,0,0,0.18)' }] }, sheetStyle]}>
         <Perforation width={sheetWidth} />
         <View {...drag.panHandlers} style={[{ paddingTop: space.xs, paddingBottom: space.sm, paddingHorizontal: space.gutter, gap: space.sm }, webTouch]}
