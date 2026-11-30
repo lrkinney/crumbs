@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { View } from 'react-native';
 import { router } from 'expo-router';
 import { Button, Stack, Text } from '@/components/ui';
 import { AppScreen } from '@/components/app-screen';
@@ -52,9 +53,9 @@ export function HomeScreen() {
         onPress={() => date === today && meal.status === 'planned' ? router.push({ pathname: '/cook/[mealId]', params: { mealId: meal.id } }) : router.navigate({ pathname: '/plan', params: { date } })} />
     : planned.length ? <Button label="Browse recipes" variant="secondary" style={{ minHeight: token('component.button.height.large') }} onPress={() => router.push('/recipes')} />
     : <Button label="Plan your week" style={{ minHeight: token('component.button.height.large') }} onPress={() => router.push('/plan-setup')} />;
-  return <AppScreen title="" back={false} bodyGap={space.xl}>
+  return <AppScreen title="" back={false} bodyGap={space.xl}
+    headerLeft={<View style={{ flex: 1, paddingRight: space.sm }}><Text role="card" numberOfLines={1}>{greeting}</Text></View>}>
     <Stack gap={space.lg}>
-      <Text role="small" muted>{greeting}</Text>
       <PlateWheel plates={plates} selected={selected} onSelect={i => setDate(days[i].date)} onOpen={open}
         label={`${weekday.format(noon(date))}: ${recipe ? recipePresentation[recipe.id]?.title ?? recipe.title : 'nothing planned'}`} />
       {/* The same calendar tabs as before: always in view next to the wheel, follow it live as it turns, and tap to jump to a day. */}

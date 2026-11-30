@@ -138,7 +138,6 @@ export function OnboardingScreen({ editing }: { editing?: string }) {
   const ghostStyle = { minHeight: token('foundation.space.48') - space.xxs };
   if (step === 'welcome') return <Screen contentStyle={{ paddingTop: token('foundation.space.40') }} footerContentStyle={footerStyle}
     footer={<><Button label="Get started" onPress={() => go('profile')} /><Button label="Set up later" variant="ghost" style={ghostStyle} busy={busy} onPress={() => void save(true)} /></>}>
-    <Text role="section">CRUMBS</Text>
     <PlateOrbit images={photoPlates} />
     <Stack gap={space.xs}><Text role="display" accessibilityRole="header">Good food.{'\n'}Fewer crumbs.</Text><Text muted>Spend less, save time and make the most of what’s already in your kitchen.</Text></Stack>
     <InfoCard emphasized largeTitle title="Make CRUMBS yours" description="A few small steps for food preferences, your budget and your household. Skip anything you don’t need." />
