@@ -17,15 +17,16 @@ import { layout } from '@/theme/layout';
 
 const weekday = new Intl.DateTimeFormat('en-US', { weekday: 'short' });
 const noon = (date: string) => new Date(`${date}T12:00:00`);
-const TOOTH = 14, TOOTH_HEIGHT = 8;
+const TOOTH = 14, TOOTH_HEIGHT = 8, SOFTEN = 3;
 
-/** The torn, perforated top edge of the paper. A faint copy sits behind it for a little shadow. */
+/** The torn, perforated top edge of the paper, with the points softened by a few pixels. A faint copy sits behind it for a little shadow. */
 function Perforation({ width }: { width: number }) {
-  const n = Math.max(1, Math.round(width / TOOTH)), w = width / n;
-  const points = `0,${TOOTH_HEIGHT + 1} ` + Array.from({ length: n }, (_, i) => `${(i + 0.5) * w},0 ${(i + 1) * w},${TOOTH_HEIGHT}`).join(' ') + ` ${width},${TOOTH_HEIGHT + 1}`;
+  // The shape is drawn a little smaller and stroked with round joins, which rounds every point by SOFTEN pixels.
+  const n = Math.max(1, Math.round(width / TOOTH)), w = (width - SOFTEN * 2) / n, r = SOFTEN;
+  const points = `${r},${TOOTH_HEIGHT + r + 2} ` + Array.from({ length: n }, (_, i) => `${r + (i + 0.5) * w},${r} ${r + (i + 1) * w},${TOOTH_HEIGHT + r * 0.4}`).join(' ') + ` ${width - r},${TOOTH_HEIGHT + r + 2}`;
   return <Svg width={width} height={TOOTH_HEIGHT + 1} style={{ position: 'absolute', top: -TOOTH_HEIGHT, left: 0 }} pointerEvents="none">
-    <Polygon points={points} fill="#000000" fillOpacity={0.12} transform="translate(0 -2)" />
-    <Polygon points={points} fill={colors.card} />
+    <Polygon points={points} fill="#000000" fillOpacity={0.12} stroke="#000000" strokeOpacity={0.12} strokeWidth={r * 2} strokeLinejoin="round" transform="translate(0 -2)" />
+    <Polygon points={points} fill={colors.card} stroke={colors.card} strokeWidth={r * 2} strokeLinejoin="round" />
   </Svg>;
 }
 
@@ -109,7 +110,7 @@ export function ReceiptSheet({ visible, onClose }: { visible: boolean; onClose: 
             <Row style={{ justifyContent: 'space-between' }}><Text>Cooked + planned</Text><Text role="body-strong">{money(running)}</Text></Row>
             <Row style={{ justifyContent: 'space-between' }}><Text>Weekly budget</Text><Text role="body-strong">{money(budget)}</Text></Row>
           </Stack>
-          <View accessible accessibilityLabel={`${over ? 'Over' : 'Left'} ${money(Math.abs(budget - running))}`} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', borderWidth: 2, borderColor: over ? token('semantic.color.status.warning') : colors.brand, borderRadius: radius.control, paddingVertical: space.sm, paddingHorizontal: space.md }}>
+          <View accessible accessibilityLabel={`${over ? 'Over' : 'Left'} ${money(Math.abs(budget - running))}`} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', paddingVertical: space.sm }}>
             <Text role="label" style={{ color: over ? warningText : colors.brand }}>{over ? 'OVER' : 'LEFT'}</Text>
             <Text role="title" style={{ color: over ? warningText : colors.brand }}>{money(Math.abs(budget - running))}</Text>
           </View>
