@@ -31,6 +31,8 @@ const plates = {
     toasts: require('../../../assets/crumbs/plates/tile/toasts.png'), placeholder: require('../../../assets/crumbs/plates/tile/placeholder.png'),
   },
 };
+/** Round plate photos for decorative uses such as the onboarding orbit. The toasts photo is a rectangular tray, so it is left out until there is a round version. */
+export const photoPlates = [plates.tile.chicken, plates.tile.souvlaki, plates.tile.ratatouille, plates.tile.tofu];
 /** An empty plate, for a day with nothing planned. */
 export function emptyPlate(kind: 'hero' | 'tile' = 'hero') {
   return plates[kind].placeholder;

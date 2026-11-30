@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import { BackHandler, View } from 'react-native';
-import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { Button, Chip, Field, IconButton, Row, Screen, Stack, Stepper, Text } from '@/components/ui';
 import { ChoiceCard } from '@/components/choice-card';
 import { InfoCard, SettingsRow } from '@/components/app-screen';
-import { recipeImages } from '@/features/recipes/recipe-card';
+import { PlateOrbit } from '@/components/plate-orbit';
+import { photoPlates } from '@/features/recipes/recipe-card';
 import { ingredientCatalog } from '@/fixtures/recipes';
 import { useApp } from '@/state/app-state';
 import type { Household } from '@/models/domain';
@@ -139,11 +139,7 @@ export function OnboardingScreen({ editing }: { editing?: string }) {
   if (step === 'welcome') return <Screen contentStyle={{ paddingTop: token('foundation.space.40') }} footerContentStyle={footerStyle}
     footer={<><Button label="Get started" onPress={() => go('profile')} /><Button label="Set up later" variant="ghost" style={ghostStyle} busy={busy} onPress={() => void save(true)} /></>}>
     <Text role="section">CRUMBS</Text>
-    <View style={{ width: '100%', aspectRatio: 362 / 244 }}>
-      <Image source={recipeImages.chicken} contentFit="contain" style={{ position: 'absolute', width: '57%', aspectRatio: 1, left: '27%', top: 0 }} />
-      <Image source={recipeImages.ratatouille} contentFit="contain" style={{ position: 'absolute', width: '41.4%', aspectRatio: 1, left: 0, top: '42.2%' }} />
-      <Image source={recipeImages.tofu} contentFit="contain" style={{ position: 'absolute', width: '38.7%', aspectRatio: 1, right: 0, top: '48%' }} />
-    </View>
+    <PlateOrbit images={photoPlates} />
     <Stack gap={space.xs}><Text role="display" accessibilityRole="header">Good food.{'\n'}Fewer crumbs.</Text><Text muted>Spend less, save time and make the most of what’s already in your kitchen.</Text></Stack>
     <InfoCard emphasized largeTitle title="Make CRUMBS yours" description="A few small steps for food preferences, your budget and your household. Skip anything you don’t need." />
     {saveError ? <Text accessibilityRole="alert" style={{ color: colors.error }}>{saveError}</Text> : null}
