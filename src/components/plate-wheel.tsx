@@ -1,17 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { PanResponder, Platform, Pressable, View, type ViewInstance, type ViewStyle } from 'react-native';
 import { Image } from 'expo-image';
-import { colors, shadow } from '@/theme';
 import Animated, { Easing, cancelAnimation, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming, type SharedValue } from 'react-native-reanimated';
 
 type PlateImage = React.ComponentProps<typeof Image>['source'];
-/** `source` is the plate photo. Without one a plain plate is drawn (green ring for a planned meal, faded when the day is empty). */
-export interface WheelPlate { key: string; source?: PlateImage; empty?: boolean }
+export interface WheelPlate { key: string; source: PlateImage }
 
 /**
  * The Home plate carousel: one plate per day on the same depth orbit as the onboarding screen. The selected day is the large plate in the
  * front, the days either side are the smaller plates tucked behind it, and the rest are hidden behind those. Swipe or drag to turn the
- * wheel (it snaps to a day); tap a side plate to go to that day, tap the front plate to open it. At rest it sways a few degrees so it reads
+ * wheel (it snaps to a day, and the selected day updates live as plates pass the front); tap a side plate to go to that day, tap the front plate to open it. At rest it sways a few degrees so it reads
  * as something you can swipe, but never far enough to change day.
  *
  * Plates are hidden by stacking, never by fading. A plate is only switched off when it is 2.5 days from the front, where it is covered
@@ -57,7 +55,12 @@ export function PlateWheel({ plates, selected, onSelect, onOpen, label }: { plat
     onMoveShouldSetPanResponderCapture: (_, g) => horizontal(g),
     onPanResponderTerminationRequest: () => false,
     onPanResponderGrant: () => { cancelAnimation(pos); startPos.current = pos.value; },
-    onPanResponderMove: (_, g) => { pos.value = startPos.current - g.dx / perDay; },
+    onPanResponderMove: (_, g) => {
+      pos.value = startPos.current - g.dx / perDay;
+      // Tell the page which day the wheel is passing as it goes, so the day tabs and headline follow the drag instead of waiting for the release.
+      const here = Math.round(pos.value);
+      if (here !== target.current) { target.current = here; onSelect(mod(here, count)); }
+    },
     onPanResponderRelease: (_, g) => {
       // A flick carries it a little further (about 60 ms of its speed, at most a day and a bit), so a normal one-day swipe lands on one day.
       const carry = -(g.vx * 1000 / perDay) * 0.06;
@@ -123,11 +126,6 @@ function WheelPlateView({ index, count, width, pos, sway, plate, reduced }: { in
     ] };
   });
   return <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, top: 0, width: size, height: size }, style]}>
-    {plate.source ? <Image source={plate.source} contentFit="contain" style={{ width: '100%', height: '100%' }} accessible={false} />
-      : <View style={{ width: '100%', height: '100%', alignItems: 'center', justifyContent: 'center' }}>
-        <View style={[{ width: '83%', aspectRatio: 1, borderRadius: 999, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' }, shadow]}>
-          <View style={{ width: '66%', aspectRatio: 1, borderRadius: 999, borderWidth: 1.5, borderColor: plate.empty ? colors.border : colors.brand }} />
-        </View>
-      </View>}
+    <Image source={plate.source} contentFit="contain" style={{ width: '100%', height: '100%' }} accessible={false} />
   </Animated.View>;
 }

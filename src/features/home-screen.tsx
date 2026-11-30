@@ -5,7 +5,8 @@ import { AppScreen } from '@/components/app-screen';
 import { PlateWheel, type WheelPlate } from '@/components/plate-wheel';
 import { QuietRow } from '@/features/home/home-hero';
 import { WeeklyBudgetV2 } from '@/features/home/weekly-budget-v2';
-import { recipePlate } from '@/features/recipes/recipe-card';
+import { PlanCalendar } from '@/features/planning/plan-calendar';
+import { emptyPlate, recipePlate } from '@/features/recipes/recipe-card';
 import { findRecipe } from '@/fixtures/recipes';
 import { recipePresentation } from '@/fixtures/recipe-presentation';
 import type { Meal } from '@/models/domain';
@@ -32,8 +33,8 @@ export function HomeScreen() {
   for (const meal of data.meals) { const r = findRecipe(meal.recipeId); if (r) (titles[meal.date] ??= []).push(recipePresentation[r.id]?.title ?? r.title); }
   const plates: WheelPlate[] = days.map((d, i) => {
     const recipe = mealOf(byDay[i]) ? findRecipe(mealOf(byDay[i])!.recipeId) : undefined;
-    // Only recipes with a real plate photo get one; the others (and empty days) get a plain drawn plate.
-    return { key: d.date, source: recipe?.image ? recipePlate(recipe, 'tile') : undefined, empty: !recipe };
+    // The empty plate is for days with nothing planned (recipePlate gives the same one to a recipe without a photo).
+    return { key: d.date, source: recipe ? recipePlate(recipe, 'tile') : emptyPlate('tile') };
   });
   const meals = byDay[selected] ?? [];
   const meal = mealOf(meals);
@@ -56,6 +57,8 @@ export function HomeScreen() {
       <Text role="small" muted>{greeting}</Text>
       <PlateWheel plates={plates} selected={selected} onSelect={i => setDate(days[i].date)} onOpen={open}
         label={`${weekday.format(noon(date))}: ${recipe ? recipePresentation[recipe.id]?.title ?? recipe.title : 'nothing planned'}`} />
+      {/* The same calendar tabs as before: always in view next to the wheel, follow it live as it turns, and tap to jump to a day. */}
+      <PlanCalendar date={date} onChange={setDate} weekOf={today} />
       <Stack gap={space.xs}>
         <Text role="label" style={{ color: colors.brand }}>{lead} · {shortDate.format(noon(date))}</Text>
         <Text role="display" accessibilityRole="header">{title}</Text>
