@@ -8,13 +8,31 @@ type PlateImage = React.ComponentProps<typeof Image>['source'];
 const TAU = Math.PI * 2;
 
 /**
- * A flat plate carousel. The plates sit on a ring that is seen edge-on, so they only slide sideways and change size: no up-and-down
- * orbit. The resting pose matches the Figma onboarding reference: one large plate in the middle and a smaller plate tucked behind
- * it on each side (side plates 0.37x the visible size, a quarter hidden behind it, a little higher).
- * The ring turns slowly and steadily. A plate that slips behind the front one swaps to a dish nobody is showing and comes back round
- * on the other side. A still frame when the person has asked for reduced motion.
+ * A flat plate carousel: a ring seen edge-on, so plates only slide sideways and change size. Rest pose = the Figma onboarding reference
+ * (one large plate in the middle, a smaller one tucked behind it each side, a little higher).
+ *
+ * The ring turns at a steady rate, but each plate's position and size follow an eased curve through key poses instead of a plain circle:
+ * it stays large and close to the middle while it travels, then shrinks and slips behind as it leaves. At the moment a plate is
+ * directly behind the middle, the two plates beside it are large enough to just meet there, so no gap shows and the swap to a new dish
+ * is never seen. Still frame when reduced motion is on.
  */
-export function PlateOrbit({ images, visible = 3, lapMs = 21000 }: { images: PlateImage[]; visible?: number; lapMs?: number }) {
+// One entry every 60 degrees round the ring, starting at the front. Sideways position as a fraction of the width, and the plate's size
+// relative to the front plate. The 60 degree entries are where the two neighbours of a plate passing behind the middle meet (x = their radius).
+const KEY_X = [0, 0.268, 0.37, 0, -0.37, -0.268];
+const KEY_SCALE = [1, 0.85, 0.37, 0.08, 0.37, 0.85];
+
+/** Smooth (Catmull-Rom) curve through the keys, repeating round the ring. */
+function curve(keys: number[], phi: number) {
+  'worklet';
+  const n = keys.length;
+  const u = (((phi % TAU) + TAU) % TAU) / (TAU / n);
+  const i = Math.floor(u), t = u - i, t2 = t * t, t3 = t2 * t;
+  const p0 = keys[(i + n - 1) % n], p1 = keys[i % n], p2 = keys[(i + 1) % n], p3 = keys[(i + 2) % n];
+  const m1 = (p2 - p0) / 2, m2 = (p3 - p1) / 2;
+  return (2 * t3 - 3 * t2 + 1) * p1 + (t3 - 2 * t2 + t) * m1 + (-2 * t3 + 3 * t2) * p2 + (t3 - t2) * m2;
+}
+
+export function PlateOrbit({ images, visible = 3, lapMs = 14000 }: { images: PlateImage[]; visible?: number; lapMs?: number }) {
   const reduced = useReducedMotion();
   const [width, setWidth] = useState(0);
   const angle = useSharedValue(0);
@@ -37,24 +55,23 @@ export function PlateOrbit({ images, visible = 3, lapMs = 21000 }: { images: Pla
 }
 
 function OrbitPlate({ index, count, width, angle, source, onBehind }: { index: number; count: number; width: number; angle: SharedValue<number>; source: PlateImage; onBehind: (plate: number) => void }) {
-  // The reference measures the visible plates: front 228, sides 84, side centres 134 out, on a 362 wide frame. Our PNGs have about 17% clear
-  // margin, so the frame is larger than the visible plate.
-  const size = width * 0.76;         // frame of the plate at the front (visible plate 0.63 of the width)
-  const reach = width * 0.427;       // sideways reach of the ring; puts the side plate centres at 0.37 of the width, about a quarter hidden
+  // The reference measures the visible plates: front 228 on a 362 wide frame. Our PNGs have about 17% clear margin, so the frame is larger.
+  const size = width * 0.76;
   const centreY = width * 0.373;     // vertical centre of the front plate
-  const lift = width * 0.052;        // plates further back sit a little higher
+  const lift = width * 0.062;        // plates further back sit a little higher (0.039 of the width at the side pose)
   const offset = index * (TAU / count);
-  // Swap the image just as this plate crosses the back of the ring, where it has faded out behind the front plate.
+  // Swap the image just as this plate crosses the back of the ring, hidden behind the middle.
   useAnimatedReaction(() => (angle.value + offset) % TAU, (now, before) => {
     if (before !== null && before < Math.PI && now >= Math.PI) scheduleOnRN(onBehind, index);
   });
   const style = useAnimatedStyle(() => {
     const phi = angle.value + offset;
-    const k = (Math.cos(phi) + 1) / 2;                 // 1 at the front, 0 at the back
-    const scale = 0.2 + 0.8 * Math.pow(k, 1.12);       // 0.37 where the side plates rest
-    return { zIndex: Math.round(k * 100), opacity: Math.min(1, k * 9), transform: [
-      { translateX: width / 2 + reach * Math.sin(phi) - size / 2 },
-      { translateY: centreY - lift * (1 - k) - size / 2 },
+    const scale = curve(KEY_SCALE, phi);
+    const round = ((phi % TAU) + TAU) % TAU;
+    const fromFront = Math.min(round, TAU - round);    // 0 at the front, PI at the back: nearer the front stacks on top
+    return { zIndex: Math.round((Math.PI - fromFront) * 100), transform: [
+      { translateX: width / 2 + curve(KEY_X, phi) * width - size / 2 },
+      { translateY: centreY - lift * (1 - scale) - size / 2 },
       { scale },
     ] };
   });
