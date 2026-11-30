@@ -1,6 +1,6 @@
-import { createContext, useContext, useRef, useState, type PropsWithChildren, type ReactNode } from 'react';
+import { createContext, useContext, useMemo, useRef, useState, type PropsWithChildren, type ReactNode } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text as NativeText, TextInput, View,
-  type StyleProp, type TextProps, type TextStyle, type ViewStyle, type TextInputProps, type ScrollViewInstance, type TextInputInstance } from 'react-native';
+  type StyleProp, type TextProps, type TextStyle, type ViewStyle, type TextInputProps, type ScrollViewInstance, type TextInputInstance, type ViewInstance } from 'react-native';
 import { Image } from 'expo-image';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, radius, space, token, typography, type TypeRole } from '@/theme';
@@ -65,6 +65,46 @@ export function Chip({ label, selected, onPress }: { label: string; selected?: b
 }
 const KeyboardScrollContext = createContext<React.RefObject<ScrollViewInstance | null> | null>(null);
 
+/** A field with a suggestion list asks its page to scroll it to the top while the person types, and to scroll back afterwards. */
+interface FocusScroll { toTop: (node: ViewInstance | null, owner: string) => void; restore: (owner: string) => void }
+const FocusScrollContext = createContext<FocusScroll | null>(null);
+export function useFocusScroll() { return useContext(FocusScrollContext); }
+
+/** Scroll bookkeeping for a page's ScrollView: its current offset, and "bring this field to the top, then put the page back". */
+function useScrollOwner() {
+  const ref = useRef<ScrollViewInstance>(null);
+  const offset = useRef(0), saved = useRef<number | null>(null), viewport = useRef(0), active = useRef<string | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const [extra, setExtra] = useState(0);
+  const api = useMemo<FocusScroll>(() => ({
+    toTop(node, owner) {
+      const scroll = ref.current;
+      if (!scroll || !node) return;
+      clearTimeout(timer.current);
+      active.current = owner;
+      if (saved.current === null) saved.current = offset.current;
+      setExtra(viewport.current);   // blank room below, so a field near the bottom of a short page can still reach the top
+      scroll.measure((_x, _y, _w, _h, _px, scrollTop) => node.measure((_a, _b, _c, _d, _e, fieldTop) => {
+        const target = Math.max(0, offset.current + fieldTop - scrollTop - space.sm);
+        setTimeout(() => scroll.scrollTo({ y: target, animated: true }), 60);   // after the extra room has been laid out
+      }));
+    },
+    restore(owner) {
+      if (active.current !== owner || saved.current === null) return;   // another field has taken over: leave the page where it is
+      active.current = null;
+      ref.current?.scrollTo({ y: saved.current, animated: true });
+      saved.current = null;
+      timer.current = setTimeout(() => setExtra(0), 400);
+    },
+  }), []);
+  const handlers = {
+    onScroll: (e: { nativeEvent: { contentOffset: { y: number } } }) => { offset.current = e.nativeEvent.contentOffset.y; },
+    onLayout: (e: { nativeEvent: { layout: { height: number } } }) => { viewport.current = e.nativeEvent.layout.height; },
+    scrollEventThrottle: 16,
+  };
+  return { ref, api, extra, handlers };
+}
+
 export function KeyboardAwareTextInput(props: TextInputProps) {
   const input = useRef<TextInputInstance>(null);
   const scroll = useContext(KeyboardScrollContext);
@@ -82,7 +122,7 @@ export function KeyboardAwareTextInput(props: TextInputProps) {
   }} />;
 }
 
-export function Field({ label, error, style, ...props }: TextInputProps & { label: string; error?: string }) {
+export function Field({ label, error, style, autoScroll = true, ...props }: TextInputProps & { label: string; error?: string; autoScroll?: boolean }) {
   const [focus, setFocus] = useState(false);
   const input = useRef<TextInputInstance>(null);
   const scroll = useContext(KeyboardScrollContext);
@@ -91,6 +131,7 @@ export function Field({ label, error, style, ...props }: TextInputProps & { labe
     <TextInput ref={input} {...props} accessibilityLabel={label} placeholderTextColor={colors.muted} onFocus={event => {
       props.onFocus?.(event);
       setFocus(true);
+      if (!autoScroll) return;   // the field is handling its own scrolling (see FoodAutocompleteField)
       // The ref itself is supported by RN's scroll responder. `_nativeTag` is
       // an internal detail and is absent on some Fabric/device combinations.
       const scrollToInput = () => {
@@ -126,7 +167,8 @@ export function Screen({ children, title, subtitle, back, headerAction, footer, 
   title?: string; subtitle?: string; back?: () => void; headerAction?: ReactNode; footer?: ReactNode; scroll?: boolean; footerSafeArea?: boolean;
   contentStyle?: StyleProp<ViewStyle>; header?: ReactNode; footerContentStyle?: StyleProp<ViewStyle>; largeTitle?: boolean;
 }>) {
-  const scrollRef = useRef<ScrollViewInstance>(null);
+  const owner = useScrollOwner();
+  const scrollRef = owner.ref;
   const content = <View style={[styles.content, contentStyle]}>
     {header}
     {back || headerAction ? <Row style={{ justifyContent: 'space-between' }}>{back ? <IconButton name="back" label="Go back" onPress={back} /> : <View />}{headerAction}</Row> : null}
@@ -135,7 +177,9 @@ export function Screen({ children, title, subtitle, back, headerAction, footer, 
   </View>;
   return <KeyboardAvoidingView style={styles.safe} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
     <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
-      {scroll ? <KeyboardScrollContext.Provider value={scrollRef}><ScrollView ref={scrollRef} keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.scroll, { paddingBottom: space.xxl * 3 }]}>{content}</ScrollView></KeyboardScrollContext.Provider> : content}
+      {scroll ? <KeyboardScrollContext.Provider value={scrollRef}><FocusScrollContext.Provider value={owner.api}>
+        <ScrollView ref={scrollRef} keyboardShouldPersistTaps="handled" {...owner.handlers} contentContainerStyle={[styles.scroll, { paddingBottom: space.xxl * 3 + owner.extra }]}>{content}</ScrollView>
+      </FocusScrollContext.Provider></KeyboardScrollContext.Provider> : content}
       {footer ? <SafeAreaView edges={footerSafeArea ? ['bottom'] : []} style={styles.footer}><View style={[styles.footerInner, footerContentStyle]}>{footer}</View></SafeAreaView> : null}
     </SafeAreaView>
   </KeyboardAvoidingView>;
