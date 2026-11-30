@@ -31,6 +31,10 @@ const plates = {
     toasts: require('../../../assets/crumbs/plates/tile/toasts.png'), placeholder: require('../../../assets/crumbs/plates/tile/placeholder.png'),
   },
 };
+/** An empty plate, for a day with nothing planned. */
+export function emptyPlate(kind: 'hero' | 'tile' = 'hero') {
+  return plates[kind].placeholder;
+}
 export function recipePlate(recipe: Recipe, kind: 'hero' | 'tile' = 'hero') {
   return plates[kind][recipe.image ?? 'placeholder'];
 }

@@ -6,8 +6,11 @@ import { AppScreen, SettingsRow } from '@/components/app-screen';
 import { PlanCalendar } from '@/features/planning/plan-calendar';
 import { DayPlan } from '@/features/home/day-plan';
 import { WeeklyBudgetV2 } from '@/features/home/weekly-budget-v2';
+import { HomeHero, QuietRow } from '@/features/home/home-hero';
+import { findRecipe } from '@/fixtures/recipes';
+import { recipePresentation } from '@/fixtures/recipe-presentation';
 import { useApp } from '@/state/app-state';
-import { dayHeading, localDate, weekBudgetDays } from '@/services/planning';
+import { dayHeading, localDate, money, weekBudgetDays } from '@/services/planning';
 import { colors, space, token } from '@/theme';
 
 export function HomeScreen() {
@@ -18,7 +21,23 @@ export function HomeScreen() {
   const onDate = data.meals.filter(m => m.date === date);
   const budget = data.household.budgetMinor;
   const days = weekBudgetDays(data, today, budget);
-  return <AppScreen title={dayHeading(date, today)} titleRole="section" back={false} bodyGap={space.xl}>
+  const tomorrowDate = new Date(`${today}T12:00:00`); tomorrowDate.setDate(tomorrowDate.getDate() + 1);
+  const spent = days.reduce((sum, d) => sum + d.spentMinor, 0);
+  const plannedCost = days.reduce((sum, d) => sum + d.plannedMinor, 0);
+  const titles: Record<string, string[]> = {};
+  for (const meal of data.meals) { const r = findRecipe(meal.recipeId); if (r) (titles[meal.date] ??= []).push(recipePresentation[r.id]?.title ?? r.title); }
+  return <AppScreen title="" back={false} bodyGap={space.xl}>
+    <Text role="label" style={{ color: colors.brand }}>PROPOSED</Text>
+    <HomeHero meals={data.meals} today={today} tomorrow={localDate(tomorrowDate)} name={data.household.name} spentMinor={spent} plannedMinor={plannedCost} budgetMinor={budget} />
+    <WeeklyBudgetV2 days={days} budgetMinor={budget} today={today} date={today} compact titles={titles} />
+    <Stack gap={0}>
+      {planned.length ? <QuietRow title="Your week is ready" description="Review meals and your grocery list" onPress={() => router.navigate('/plan')} /> : null}
+      <QuietRow title="Use it while it’s fresh" description={`${data.pantry[0]?.label ?? 'Your pantry'} · check what you have`} onPress={() => router.navigate('/pantry')} />
+      <QuietRow title="Your kitchen" description={`${data.household.size} ${data.household.size === 1 ? 'person' : 'people'} · ${money(budget)} a week`} onPress={() => router.push('/household')} last />
+    </Stack>
+    <View style={{ height: space.xl }} />
+    <Text role="label" muted>CURRENT</Text>
+    <Text role="section" accessibilityRole="header">{dayHeading(date, today)}</Text>
     <Stack gap={space.md}>
       <PlanCalendar date={date} onChange={setDate} weekOf={today} />
       <DayPlan date={date} today={today} meals={onDate} />

@@ -47,7 +47,7 @@ function Key({ children, swatch }: { children: string; swatch: 'spent' | 'planne
   return <Row style={{ gap: space.xs }}><View style={[{ width: space.sm, height: space.sm, borderRadius: 3 }, style]} /><Text role="caption" muted>{children}</Text></Row>;
 }
 
-export function WeeklyBudgetV2({ days, budgetMinor, today, date }: { days: BudgetDay[]; budgetMinor: number; today: string; date: string }) {
+export function WeeklyBudgetV2({ days, budgetMinor, today, date, compact, titles }: { days: BudgetDay[]; budgetMinor: number; today: string; date: string; compact?: boolean; titles?: Record<string, string[]> }) {
   const indexOf = (d: string) => days.findIndex(day => day.date === d);
   const todayIndex = indexOf(today);
   const [picked, setPicked] = useState<number | null>(null);
@@ -61,13 +61,13 @@ export function WeeklyBudgetV2({ days, budgetMinor, today, date }: { days: Budge
   const sizes = barSizes(days);
   const lastOver = days.reduce((last, d, i) => d.overMinor > 0 ? i : last, -1);
   const day = days[selected];
-  const dayParts = [day.spentMinor > 0 ? `${money(day.spentMinor)} spent` : null, day.plannedMinor > 0 ? `${money(day.plannedMinor)} planned` : null,
+  const dayParts = [...(titles?.[day.date] ?? []), day.spentMinor > 0 ? `${money(day.spentMinor)} spent` : null, day.plannedMinor > 0 ? `${money(day.plannedMinor)} planned` : null,
     day.spentMinor + day.plannedMinor === 0 ? 'Nothing planned' : null, day.overMinor > 0 ? `${money(day.overMinor)} over` : null].filter(Boolean).join(' · ');
   return <Stack gap={space.lg}>
     <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
       <Stack gap={space.xxs} style={{ flex: 1 }}>
         <Text role="section" accessibilityRole="header">Weekly budget</Text>
-        {budgetMinor > 0 ? <Row style={{ alignItems: 'baseline', gap: space.xs, flexWrap: 'wrap' }}>
+        {compact ? null : budgetMinor > 0 ? <Row style={{ alignItems: 'baseline', gap: space.xs, flexWrap: 'wrap' }}>
           <Text role="title">{over ? money(total - budgetMinor) : money(budgetMinor - total)}</Text>
           <Text muted>{over ? `over your ${money(budgetMinor)} budget` : `left of your ${money(budgetMinor)} budget`}</Text>
         </Row> : <Text muted>Set a weekly budget to track your spending.</Text>}

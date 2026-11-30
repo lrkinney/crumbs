@@ -21,7 +21,7 @@ export function AppScreen({ title, subtitle, children, back = true, largeTitle, 
   return <View style={{ flex: 1 }}><Screen footer={footer} footerSafeArea={footerSafeArea} contentStyle={{ gap: bodyGap }}
     header={<Stack gap={layout.headerTitleGap}>
       <Row style={styles.header}>{headerLeft ?? (back ? <IconButton name="back" label="Go back" onPress={() => router.canGoBack() ? router.back() : router.replace('/')} /> : <View />)}<ProfileLink /></Row>
-      <Stack gap={layout.subtitleGap}><Text role={titleRole ?? (largeTitle ? 'display' : 'title')} accessibilityRole="header">{title}</Text>{subtitle ? <Text muted>{subtitle}</Text> : null}</Stack>
+      {title ? <Stack gap={layout.subtitleGap}><Text role={titleRole ?? (largeTitle ? 'display' : 'title')} accessibilityRole="header">{title}</Text>{subtitle ? <Text muted>{subtitle}</Text> : null}</Stack> : null}
     </Stack>}>
     {children}
   </Screen>{navigation ? <StandaloneTabs active={navigation} /> : null}</View>;
