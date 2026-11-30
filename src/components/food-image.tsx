@@ -3,8 +3,10 @@ import { View } from 'react-native';
 import { colors, token } from '@/theme';
 import { layout } from '@/theme/layout';
 import { Icon } from '@/components/ui';
+import { generatedIngredientImages } from './ingredient-images.generated';
 
 const images: Record<string, number> = {
+  ...generatedIngredientImages,
   chicken: require('../../assets/crumbs/crumbs-ingredient-image-chicken-breast-194-2195.png'),
   sriracha: require('../../assets/crumbs/crumbs-ingredient-image-sriracha-195-2196.png'),
   honey: require('../../assets/crumbs/crumbs-ingredient-image-honey-195-2197.png'),
