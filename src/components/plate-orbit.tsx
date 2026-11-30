@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { Image } from 'expo-image';
-import Animated, { Easing, useAnimatedReaction, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
+import Animated, { Easing, useAnimatedReaction, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
 type PlateImage = React.ComponentProps<typeof Image>['source'];
@@ -11,10 +11,10 @@ const TAU = Math.PI * 2;
  * A flat plate carousel. The plates sit on a ring that is seen edge-on, so they only slide sideways and change size: no up-and-down
  * orbit. The resting pose matches the Figma onboarding reference: one large plate in the middle and a smaller plate tucked behind
  * it on each side (side plates 0.37x the visible size, a quarter hidden behind it, a little higher).
- * Every few seconds the ring turns one step. A plate that slips behind the front one fades out, swaps to a dish nobody is showing,
- * and comes back round on the other side. A still frame when the person has asked for reduced motion.
+ * The ring turns slowly and steadily. A plate that slips behind the front one swaps to a dish nobody is showing and comes back round
+ * on the other side. A still frame when the person has asked for reduced motion.
  */
-export function PlateOrbit({ images, visible = 3, holdMs = 3200, turnMs = 1500 }: { images: PlateImage[]; visible?: number; holdMs?: number; turnMs?: number }) {
+export function PlateOrbit({ images, visible = 3, lapMs = 21000 }: { images: PlateImage[]; visible?: number; lapMs?: number }) {
   const reduced = useReducedMotion();
   const [width, setWidth] = useState(0);
   const angle = useSharedValue(0);
@@ -22,10 +22,9 @@ export function PlateOrbit({ images, visible = 3, holdMs = 3200, turnMs = 1500 }
   const [shown, setShown] = useState(() => Array.from({ length: visible }, (_, i) => i));
   useEffect(() => {
     if (reduced) { angle.value = 0; return; }
-    const turn = () => { angle.value = withTiming(angle.value + TAU / visible, { duration: turnMs, easing: Easing.inOut(Easing.cubic) }); };
-    const timer = setInterval(turn, holdMs + turnMs);
-    return () => clearInterval(timer);
-  }, [reduced, holdMs, turnMs, visible, angle]);
+    // One lap is a full turn; the plates are evenly spaced, so jumping from the end of a lap back to 0 looks identical.
+    angle.value = withRepeat(withTiming(TAU, { duration: lapMs, easing: Easing.linear }), -1, false);
+  }, [reduced, lapMs, angle]);
   const swap = (plate: number) => setShown(current => {
     const spare = images.map((_, i) => i).filter(i => !current.includes(i));
     if (!spare.length) return current;
