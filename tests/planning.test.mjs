@@ -173,3 +173,27 @@ test('going over on one day shrinks the allowance of the days after it', async (
   assert.deepEqual(bars[2], { track: 200, spent: 200, planned: 0, over: true });
   assert.deepEqual(bars[0], { track: 200, spent: 100, planned: 0, over: false });
 });
+
+test('recipe cost scales with servings and portion size, and is zero without an estimate', async () => {
+  const { recipeCostMinor } = await import('../src/services/planning.ts');
+  const r = findRecipe('honey-sriracha-chicken');
+  assert.equal(recipeCostMinor(r, r.baseServings), r.estimateMinor);
+  assert.equal(recipeCostMinor(r, r.baseServings * 2), r.estimateMinor * 2);
+  assert.equal(recipeCostMinor(r, r.baseServings, 1.25), Math.round(r.estimateMinor * 1.25));
+  assert.equal(recipeCostMinor({ ...r, estimateMinor: null }, 4), 0);
+});
+test('week budget status splits cooked from planned, goes negative when over, and can leave one meal out', async () => {
+  const { weekBudgetStatus, mealCostMinor } = await import('../src/services/planning.ts');
+  const d = initialData();
+  d.household.budgetMinor = 2000;
+  d.meals = [{ id: 'a', recipeId: 'honey-sriracha-chicken', servings: 2, date: '2026-11-30', status: 'cooked' }, { id: 'b', recipeId: 'chicken-souvlaki', servings: 2, date: '2026-12-01', status: 'planned' },
+    { id: 'outside', recipeId: 'chicken-souvlaki', servings: 2, date: '2026-12-20', status: 'planned' }];
+  const a = mealCostMinor(d.meals[0]), b = mealCostMinor(d.meals[1]);
+  const s = weekBudgetStatus(d, '2026-12-02');
+  assert.deepEqual(s, { budgetMinor: 2000, spentMinor: a, plannedMinor: b, usedMinor: a + b, leftMinor: 2000 - a - b, overMinor: 0 });
+  d.household.budgetMinor = 500;
+  const over = weekBudgetStatus(d, '2026-12-02');
+  assert.equal(over.leftMinor, 500 - a - b);
+  assert.equal(over.overMinor, a + b - 500);
+  assert.equal(weekBudgetStatus(d, '2026-12-02', 'b').plannedMinor, 0);
+});

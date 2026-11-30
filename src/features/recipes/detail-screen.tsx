@@ -7,7 +7,8 @@ import { findRecipe } from '@/fixtures/recipes';
 import { recipePresentation } from '@/fixtures/recipe-presentation';
 import type { Recipe } from '@/models/domain';
 import { useApp } from '@/state/app-state';
-import { householdPortionFactor, money } from '@/services/planning';
+import { householdPortionFactor, localDate, money, recipeCostMinor, weekBudgetStatus } from '@/services/planning';
+import { BudgetImpact } from '@/components/budget-dock';
 import { RecipeImage } from './recipe-card';
 import { AddToPlan } from '@/features/planning/add-to-plan';
 import { colors, space, token } from '@/theme';
@@ -21,10 +22,15 @@ export function ServingCounter({ value, onChange, disabled }: { value: number; o
     <Pressable accessibilityRole="button" accessibilityLabel="Increase servings" disabled={disabled || value >= 12} onPress={() => onChange(value + 1)} style={styles.counterButton}><Icon name="plusCircle" size={space.lg} color={colors.muted} /></Pressable>
   </Row>;
 }
-export function RecipeActionBar({ servings, setServings, onSaved }: { recipe: Recipe; servings: number; setServings: (n: number) => void; onSaved: () => void }) {
-  const { busy } = useApp();
-  return <Row style={{ justifyContent: 'space-between', gap: space.lg }}><ServingCounter value={servings} onChange={setServings} disabled={busy} />
-    <Button label="Add to plan" style={{ flex: 1 }} busy={busy} onPress={onSaved} />  </Row>;
+export function RecipeActionBar({ recipe, servings, setServings, onSaved }: { recipe: Recipe; servings: number; setServings: (n: number) => void; onSaved: () => void }) {
+  const { busy, data } = useApp();
+  const add = recipeCostMinor(recipe, servings, householdPortionFactor(data.household));
+  // The budget follows you onto the recipe: what this meal adds to the week and what is left afterwards.
+  return <Stack gap={space.md}>
+    {recipe.estimateMinor != null ? <BudgetImpact status={weekBudgetStatus(data, localDate())} addMinor={add} compact /> : null}
+    <Row style={{ justifyContent: 'space-between', gap: space.lg }}><ServingCounter value={servings} onChange={setServings} disabled={busy} />
+      <Button label={add > 0 ? `Add to plan · ${money(add)}` : 'Add to plan'} style={{ flex: 1 }} busy={busy} onPress={onSaved} /></Row>
+  </Stack>;
 }
 export function DetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();

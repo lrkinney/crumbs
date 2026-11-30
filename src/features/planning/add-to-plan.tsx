@@ -1,13 +1,14 @@
 import { Pressable } from 'react-native';
 import { RecipeImage } from '@/features/recipes/recipe-card';
-import { findRecipe } from '@/fixtures/recipes';
+import { findRecipe, recipes } from '@/fixtures/recipes';
+import { BudgetImpact, warningText } from '@/components/budget-dock';
 import { PlanCalendar } from './plan-calendar';
 import { useState } from 'react';
 import { router } from 'expo-router';
 import { Button, Dialog, Row, Stack, Stepper, Text } from '@/components/ui';
 import type { Meal, Recipe } from '@/models/domain';
 import { useApp } from '@/state/app-state';
-import { addMeal, householdPortionFactor, localDate, dateLabel } from '@/services/planning';
+import { addMeal, householdPortionFactor, localDate, dateLabel, money, recipeCostMinor, weekBudgetStatus } from '@/services/planning';
 import { space, token } from '@/theme';
 import { recipePresentation } from '@/fixtures/recipe-presentation';
 
@@ -18,6 +19,14 @@ export function AddToPlan({ recipe, onClose, meal, servings: initialServings }: 
   const [saved, setSaved] = useState(false);
   const [overviewOpen, setOverviewOpen] = useState(true);
   const plannedOnDay = data.meals.filter(planned => planned.date === date && planned.status === 'planned');
+  // What this meal does to that week's budget, and a cheaper recipe that still fits when it would go over.
+  const factor = householdPortionFactor(data.household);
+  const add = recipeCostMinor(recipe, servings, factor);
+  const status = date && recipe.estimateMinor != null ? weekBudgetStatus(data, date, meal?.id) : null;
+  const after = status ? status.leftMinor - add : 0;
+  const over = !!status && add > 0 && after < 0;
+  const cheaper = over && status ? recipes.filter(r => r.id !== recipe.id && r.estimateMinor != null && recipeCostMinor(r, servings, factor) < add && recipeCostMinor(r, servings, factor) <= status.leftMinor)
+    .sort((a, b) => recipeCostMinor(b, servings, factor) - recipeCostMinor(a, servings, factor))[0] : undefined;
   const submit = async () => {
     if (!date || busy) return;
     const ok = await change(current => meal
@@ -48,8 +57,21 @@ export function AddToPlan({ recipe, onClose, meal, servings: initialServings }: 
         </Stack> : null}
       </Stack> : null}
       <Stepper bare label="Servings" value={servings} onChange={setServings} disabled={busy} />
+      {status ? <Stack gap={space.xs}>
+        <BudgetImpact status={status} addMinor={add} />
+        {over ? <Text role="body-strong" style={{ color: warningText }} accessibilityRole="alert">This puts you {money(-after)} over your weekly budget.</Text> : null}
+        {cheaper ? <Pressable accessibilityRole="button" accessibilityLabel={`See ${recipePresentation[cheaper.id]?.title ?? cheaper.title}, a cheaper recipe that fits`} onPress={() => { onClose(); router.push({ pathname: '/recipes/[id]', params: { id: cheaper.id } }); }}>
+          <Stack gap={space.xxs}><Text role="small" muted>A cheaper idea that still fits</Text>
+            <Row style={{ gap: space.xs }}><RecipeImage recipe={cheaper} size={token('foundation.space.48')} compact />
+              <Stack gap={0} style={{ flex: 1 }}><Text role="body-strong">{recipePresentation[cheaper.id]?.title ?? cheaper.title}</Text>
+                <Text role="small" muted>{money(recipeCostMinor(cheaper, servings, factor))} · leaves {money(status.leftMinor - recipeCostMinor(cheaper, servings, factor))}</Text></Stack></Row></Stack>
+        </Pressable> : null}
+      </Stack> : null}
       {error ? <Text accessibilityRole="alert">{error}</Text> : null}
-      <Button label={meal ? 'Save changes' : date ? `Add to ${dateLabel(date)}` : 'Choose a day to continue'} disabled={!date} onPress={() => void submit()} busy={busy} testID="confirm-add-to-plan" />
+      {over && !meal ? <Row style={{ gap: space.md }}>
+        <Button label="Add anyway" variant="secondary" style={{ flex: 1 }} onPress={() => void submit()} busy={busy} testID="confirm-add-to-plan" />
+        <Button label="See cheaper" style={{ flex: 1 }} disabled={busy} onPress={() => { onClose(); router.replace({ pathname: '/recipes', params: { fits: '1' } }); }} />
+      </Row> : <Button label={meal ? 'Save changes' : date ? `Add to ${dateLabel(date)}` : 'Choose a day to continue'} disabled={!date} onPress={() => void submit()} busy={busy} testID="confirm-add-to-plan" />}
       <Button label="Cancel" variant="ghost" onPress={onClose} disabled={busy} />
     </Stack>}
   </Dialog>;

@@ -7,6 +7,7 @@ import type { Recipe } from '@/models/domain';
 import { colors, space, token } from '@/theme';
 import { layout, recipeTileWidth } from '@/theme/layout';
 import { money } from '@/services/planning';
+import { warningText } from '@/components/budget-dock';
 import { recipePresentation } from '@/fixtures/recipe-presentation';
 
 /** Onboarding collage only: it positions these original exports by hand. */
@@ -45,7 +46,7 @@ export function RecipeImage({ recipe, large, size, compact }: { recipe: Recipe; 
     contentFit="contain" accessibilityLabel={recipePresentation[recipe.id]?.title ?? recipe.title} /></View>;
 }
 /** Figma Recipe Card 112:1075: unboxed image, 12pt gap, label, compact facts. */
-export function RecipeCard({ recipe, planned, overlap, width }: { recipe: Recipe; planned?: boolean; overlap?: number; width?: number }) {
+export function RecipeCard({ recipe, planned, overlap, width, adds }: { recipe: Recipe; planned?: boolean; overlap?: number; width?: number; adds?: { addMinor: number; leftMinor: number } }) {
   const p = recipePresentation[recipe.id];
   return <Pressable accessibilityRole="button" accessibilityLabel={`View ${p?.title ?? recipe.title}`} testID={`recipe-tile-${recipe.id}`}
     onPress={() => router.push({ pathname: '/recipes/[id]', params: { id: recipe.id } })} style={[styles.tile, width ? { width } : { flex: 1 }]}>
@@ -56,15 +57,17 @@ export function RecipeCard({ recipe, planned, overlap, width }: { recipe: Recipe
     </View>
     <Stack gap={0}><Text role="body-strong" muted>{p?.title ?? recipe.title}</Text>
       <Row style={{ justifyContent: 'space-between', gap: space.xxs }}><Text role="caption" muted>{p?.tileCalories ?? '—'} kcal.</Text><Text role="caption" muted>{p?.priceMinor != null ? money(p.priceMinor) : '$—'}/serving</Text></Row>
+      {adds && adds.addMinor > 0 ? <Text role="caption" style={adds.leftMinor - adds.addMinor < 0 ? { color: warningText, fontFamily: 'MatterSemibold' } : { color: colors.brand, fontFamily: 'MatterSemibold' }}>
+        {adds.leftMinor - adds.addMinor < 0 ? `Adds ${money(adds.addMinor)} · ${money(adds.addMinor - adds.leftMinor)} over` : `Adds ${money(adds.addMinor)} · leaves ${money(adds.leftMinor - adds.addMinor)}`}</Text> : null}
     </Stack>
   </Pressable>;
 }
-export function RecipeGrid({ recipes, plannedIds = [], overlapFor }: { recipes: Recipe[]; plannedIds?: string[]; overlapFor?: (recipe: Recipe) => number }) {
+export function RecipeGrid({ recipes, plannedIds = [], overlapFor, addsFor }: { recipes: Recipe[]; plannedIds?: string[]; overlapFor?: (recipe: Recipe) => number; addsFor?: (recipe: Recipe) => { addMinor: number; leftMinor: number } }) {
   const viewport = useWindowDimensions();
   const [width, setWidth] = useState(recipeTileWidth(viewport.width) * 2 + layout.gridGap);
   const tileWidth = (width - layout.gridGap) / 2;
   return <View testID="recipe-grid" style={styles.grid} onLayout={e => setWidth(e.nativeEvent.layout.width)}>
-    {recipes.map(recipe => <RecipeCard key={recipe.id} recipe={recipe} width={tileWidth} planned={plannedIds.includes(recipe.id)} overlap={overlapFor?.(recipe)} />)}
+    {recipes.map(recipe => <RecipeCard key={recipe.id} recipe={recipe} width={tileWidth} planned={plannedIds.includes(recipe.id)} overlap={overlapFor?.(recipe)} adds={addsFor?.(recipe)} />)}
   </View>;
 }
 const styles = StyleSheet.create({

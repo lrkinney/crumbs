@@ -5,7 +5,7 @@ import { Button, Stack, Text } from '@/components/ui';
 import { AppScreen } from '@/components/app-screen';
 import { PlateWheel, type WheelPlate } from '@/components/plate-wheel';
 import { QuietRow } from '@/features/home/home-hero';
-import { WeeklyBudgetV2 } from '@/features/home/weekly-budget-v2';
+import { PaceCurve } from '@/features/home/pace-curve';
 import { PlanCalendar } from '@/features/planning/plan-calendar';
 import { emptyPlate, recipePlate } from '@/features/recipes/recipe-card';
 import { findRecipe } from '@/fixtures/recipes';
@@ -68,7 +68,7 @@ export function HomeScreen() {
       </Stack>
       {action}
     </Stack>
-    <WeeklyBudgetV2 days={days} budgetMinor={budget} today={today} date={date} titles={titles} onSelectDate={setDate} />
+    <PaceCurve days={days} budgetMinor={budget} today={today} selected={selected} onSelect={i => setDate(days[i].date)} titles={titles} />
     <Stack gap={0}>
       {planned.length ? <QuietRow title="Your week is ready" description="Review meals and your grocery list" onPress={() => router.navigate('/plan')} /> : null}
       <QuietRow title="Use it while it’s fresh" description={`${data.pantry[0]?.label ?? 'Your pantry'} · check what you have`} onPress={() => router.navigate('/pantry')} />

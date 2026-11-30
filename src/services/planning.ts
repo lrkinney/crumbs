@@ -107,9 +107,13 @@ export function weekBounds(date: string) {
   const end = new Date(start); end.setDate(end.getDate() + 6);
   return { start: localDate(start), end: localDate(end) };
 }
-function mealCostMinor(meal: Meal) {
+/** Estimated cost of a recipe for a number of servings (0 when the recipe has no estimate). */
+export function recipeCostMinor(recipe: Recipe, servings: number, portionFactor = 1) {
+  return recipe.estimateMinor != null ? Math.round(recipe.estimateMinor * servings * portionFactor / recipe.baseServings) : 0;
+}
+export function mealCostMinor(meal: Meal) {
   const r = findRecipe(meal.recipeId);
-  return r?.estimateMinor != null ? Math.round(r.estimateMinor * meal.servings * (meal.portionFactor ?? 1) / r.baseServings) : 0;
+  return r ? recipeCostMinor(r, meal.servings, meal.portionFactor ?? 1) : 0;
 }
 /** Estimated cost of the meals planned (or cooked) in the week containing `date`, split by status. Recipes without an estimate count as zero. */
 export function weekBudgetBreakdown(data: AppData, date: string) {
@@ -117,6 +121,18 @@ export function weekBudgetBreakdown(data: AppData, date: string) {
   const meals = data.meals.filter(m => m.date >= start && m.date <= end);
   const sum = (status: Meal['status']) => meals.filter(m => m.status === status).reduce((total, m) => total + mealCostMinor(m), 0);
   return { spentMinor: sum('cooked'), plannedMinor: sum('planned') };
+}
+/**
+ * Where the week containing `date` stands against the weekly budget. `leftMinor` goes negative when over; `overMinor` is the amount over.
+ * `without` leaves one meal out (used while editing a meal, so it is not counted twice).
+ */
+export function weekBudgetStatus(data: AppData, date: string, without?: string) {
+  const { start, end } = weekBounds(date);
+  const meals = data.meals.filter(m => m.date >= start && m.date <= end && m.id !== without);
+  const sum = (status: Meal['status']) => meals.filter(m => m.status === status).reduce((total, m) => total + mealCostMinor(m), 0);
+  const budgetMinor = data.household.budgetMinor, spentMinor = sum('cooked'), plannedMinor = sum('planned');
+  const usedMinor = spentMinor + plannedMinor, leftMinor = budgetMinor - usedMinor;
+  return { budgetMinor, spentMinor, plannedMinor, usedMinor, leftMinor, overMinor: Math.max(0, -leftMinor) };
 }
 /** Estimated cost of every meal planned or cooked in the week containing `date`. */
 export function weekSpendMinor(data: AppData, date: string) {
