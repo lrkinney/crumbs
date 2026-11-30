@@ -5,16 +5,19 @@ import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, w
 
 type PlateImage = React.ComponentProps<typeof Image>['source'];
 const TAU = Math.PI * 2;
+const BACK = -Math.SQRT1_2;   // cos of 135 degrees: from here round to 225 degrees a plate is switched off
 
 /**
  * Plates orbiting on a ring tipped just far enough to give depth: the plate at the front is large and low, plates at the sides are small
- * and a little higher, and the plate at the back is smallest and highest, hidden behind the front one. Plates are hidden purely by stacking
- * (nearer plates sit on top), never by fading, so a plate going round the back is covered by the plate in front of it.
+ * and a little higher, and the plate at the back is smallest and highest. Nearer plates stack on top of further ones, never fading.
+ * A plate is switched off while it is round the back (from 135 to 225 degrees): it goes at the moment a plate coming from the front has
+ * taken over as the furthest on the right, and comes back at the moment it is the furthest on the left. At both moments it is completely
+ * covered by a large plate, so the switch is not seen, and no small plate peeks through the gap between the big ones.
  *
  * The rest pose matches the Figma onboarding reference: one large plate in the middle, a smaller one tucked behind it on each side
  * (0.37 the size, 0.37 of the width out, 0.039 of the width higher). One plate per photo, four plates. Still frame when reduced motion is on.
  */
-export function PlateOrbit({ images, lapMs = 12000 }: { images: PlateImage[]; lapMs?: number }) {
+export function PlateOrbit({ images, lapMs = 18000 }: { images: PlateImage[]; lapMs?: number }) {
   const reduced = useReducedMotion();
   const [width, setWidth] = useState(0);
   const angle = useSharedValue(0);
@@ -43,7 +46,7 @@ function OrbitPlate({ index, count, width, angle, source }: { index: number; cou
     // Small at the back, 0.37 at the side, 1 at the front. The curve keeps the two plates either side of the middle from overlapping each other.
     const scale = 0.12 + 0.88 * Math.pow(k, 1.82);
     const float = Math.sin(angle.value * 3 + index * 1.7) * drift;
-    return { zIndex: Math.round(k * 100), transform: [
+    return { zIndex: Math.round(k * 100), opacity: near <= BACK ? 0 : 1, transform: [
       { translateX: width / 2 + reach * Math.sin(phi) - size / 2 },
       { translateY: centreY - tilt * (1 - near) + float - size / 2 },
       { scale },
