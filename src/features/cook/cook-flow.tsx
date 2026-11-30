@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, { Easing, cancelAnimation, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { AppScreen } from '@/components/app-screen';
 import { FoodImage } from '@/components/food-image';
-import { StepVisual } from '@/features/cook/step-visual';
+import { StepVisual, Tag, layoutOf, stepTags } from '@/features/cook/step-visual';
 import { Button, Dialog, Icon, IconButton, Row, Stack, Text } from '@/components/ui';
 import { budgetColors } from '@/components/ui/budget-breakdown';
 import { warningText } from '@/components/budget-dock';
@@ -192,18 +192,16 @@ function StepPage({ step, meal, recipe, prepped, authored, timers, onSwap }: { s
   const [detail, setDetail] = useState<string | null>(null);
   const open = uses.find(u => u.foodId === detail);
   return <ScrollView contentContainerStyle={{ width: '100%', maxWidth: layout.canvasWidth, alignSelf: 'center', padding: space.gutter, paddingBottom: space.xxl, gap: space.lg }}>
-    <StepVisual step={step} ids={uses.map(u => u.trackId ?? u.foodId)} left={left} total={step.timer ? step.timer * 60000 : undefined} finished={t?.done} />
+    <StepVisual step={step} ids={uses.map(u => u.trackId ?? u.foodId)} />
     {prepped ? <Row style={{ gap: space.xs }}><Icon name="check" size={18} color={colors.brand} /><Text role="label" style={{ color: colors.brand }}>Done on prep day</Text></Row> : null}
     <Stack gap={space.sm}>
-      <Text role="title" accessibilityRole="header">{step.title}</Text>
+      {layoutOf(step) === 'fact' ? null : <Text role="title" accessibilityRole="header">{step.title}</Text>}
+      {stepTags(step).length ? <Row style={{ gap: space.xs, flexWrap: 'wrap' }}>{stepTags(step).map(tag => <Tag key={tag}>{tag}</Tag>)}</Row> : null}
       <Text style={{ ...typography.body, fontSize: 18, lineHeight: 27, color: colors.ink }}>{stepText(step, recipe, meal)}</Text>
       {!authored ? <Text role="caption" muted>Detailed steps for this recipe are on the way.</Text> : null}
     </Stack>
-    {step.done ? <Row style={{ gap: space.sm, alignItems: 'flex-start', backgroundColor: colors.subtle, borderRadius: radius.control, padding: space.md }}>
-      <Icon name="check" size={18} color={colors.brand} />
-      <Stack gap={0} style={{ flex: 1 }}><Text role="label-small" muted>DONE WHEN</Text><Text role="body-strong">{step.done}</Text></Stack>
-    </Row> : null}
-    {step.timer ? <Row style={{ gap: space.sm }}>
+    {step.timer ? <Row style={{ gap: space.sm, alignItems: 'center' }}>
+      {t ? <Text role="title" style={{ fontVariant: ['tabular-nums'], minWidth: 72 }}>{t.done ? 'Done' : clock(left ?? 0)}</Text> : null}
       {t?.endsAt ? <Button compact label="Pause" variant="secondary" onPress={() => timers.pause(step.id)} />
         : <Button compact label={t && !t.done ? 'Resume' : `Start ${step.timer} min timer`} onPress={() => timers.start(step.id, step.timer!)} />}
       {t ? <Button compact label="Reset" variant="ghost" onPress={() => timers.reset(step.id)} /> : null}
