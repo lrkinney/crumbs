@@ -1,3 +1,7 @@
+/**
+ * BACKUP: the previous Cook, cooking and prep screens, kept for reference. Not routed any more;
+ * the live screens are in src/features/cook/ (cook-home, cook-flow, prep-screen).
+ */
 import { useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Button, Stack, Text } from '@/components/ui';

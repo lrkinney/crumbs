@@ -24,9 +24,13 @@ export function parseData(raw: string): AppData {
   if (h.portionSize !== undefined && !['Light', 'Standard', 'Hearty'].includes(String(h.portionSize))) throw new Error('Invalid portion size.');
   if (h.mealTarget !== undefined && (!Number.isInteger(h.mealTarget) || Number(h.mealTarget) < 1 || Number(h.mealTarget) > 7)) throw new Error('Invalid meal target.');
   if (d.planStart !== undefined && !date(d.planStart)) throw new Error('Invalid plan start date.');
+  if (h.prepDay !== undefined && (!Number.isInteger(h.prepDay) || Number(h.prepDay) < 0 || Number(h.prepDay) > 6)) throw new Error('Invalid prep day.');
+  if (d.prepOverrides !== undefined && (!object(d.prepOverrides) || Object.entries(d.prepOverrides).some(([week, day]) => !date(week) || !date(day)))) throw new Error('Invalid prep day choices.');
+  if (d.prepDone !== undefined && (!object(d.prepDone) || Object.entries(d.prepDone).some(([week, done]) => !date(week) || !strings(done)))) throw new Error('Invalid prep progress.');
   if (!Array.isArray(d.meals) || !d.meals.every(m => object(m) && typeof m.id === 'string' && typeof m.recipeId === 'string' && findRecipe(m.recipeId) && typeof m.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(m.date) && Number.isInteger(m.servings) && positive(m.servings) && Number(m.servings) <= 12 && ['planned', 'cooked'].includes(String(m.status))) || !unique(d.meals)) throw new Error('Invalid meal data.');
   if (!Array.isArray(d.pantry) || !d.pantry.every(p => object(p) && typeof p.id === 'string' && typeof p.foodId === 'string' && typeof p.label === 'string' && typeof p.aisle === 'string' && positive(p.amount) && ['g', 'ml', 'each'].includes(String(p.unit)) && ['fridge', 'freezer', 'cupboard'].includes(String(p.storage))) || !unique(d.pantry)) throw new Error('Invalid pantry data.');
   if (d.meals.some(m => !date(m.date) || m.portionFactor !== undefined && ![.75, 1, 1.25].includes(m.portionFactor))) throw new Error('Invalid meal date or portion factor.');
+  if (d.meals.some(m => m.swaps !== undefined && (!object(m.swaps) || Object.values(m.swaps).some(s => !object(s) || typeof s.label !== 'string' || !s.label.trim() || s.label.length > 80 || s.foodId !== undefined && typeof s.foodId !== 'string')))) throw new Error('Invalid ingredient swaps.');
   if (d.pantry.some(p => p.useBy !== undefined && !date(p.useBy))) throw new Error('Invalid use-by date.');
   if (!strings(d.purchasedKeys) || !strings(d.savedRecipeIds) || !d.savedRecipeIds.every(id => findRecipe(id))) throw new Error('Invalid saved selections.');
   return d as unknown as AppData;

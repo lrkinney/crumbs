@@ -1,1 +1,1 @@
-export { CookScreen as default } from '@/features/cooking/cook-screen';
+export { CookHome as default } from '@/features/cook/cook-home';

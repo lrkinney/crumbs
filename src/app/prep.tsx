@@ -1,1 +1,1 @@
-export { PrepScreen as default } from '@/features/cooking/cook-screen';
+export { PrepScreen as default } from '@/features/cook/prep-screen';

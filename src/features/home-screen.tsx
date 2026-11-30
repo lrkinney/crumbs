@@ -14,6 +14,7 @@ import { recipePresentation } from '@/fixtures/recipe-presentation';
 import type { Meal } from '@/models/domain';
 import { useApp } from '@/state/app-state';
 import { localDate, money, weekBudgetDays } from '@/services/planning';
+import { prepDateFor, prepTasks } from '@/services/cooking';
 import { colors, space, token } from '@/theme';
 
 const weekday = new Intl.DateTimeFormat('en-US', { weekday: 'long' });
@@ -45,6 +46,11 @@ export function HomeScreen() {
   const tomorrow = new Date(`${today}T12:00:00`); tomorrow.setDate(tomorrow.getDate() + 1);
   const lead = date === today ? (meal?.status === 'cooked' ? 'Cooked today' : evening ? 'Tonight' : 'Today') : date === localDate(tomorrow) ? 'Tomorrow' : weekday.format(noon(date));
   const planned = data.meals.filter(m => m.status === 'planned');
+  // A prep-day nudge on the day itself and the day before, while there's prep left.
+  const prepDay = prepDateFor(data, today), prepLeft = prepTasks(data, today).filter(t => !t.done).length;
+  const tomorrowDate = new Date(`${today}T12:00:00`); tomorrowDate.setDate(tomorrowDate.getDate() + 1);
+  const prepPrompt = prepLeft && (prepDay === today || prepDay === localDate(tomorrowDate))
+    ? { title: prepDay === today ? 'Prep day today' : 'Prep day tomorrow', description: `${prepLeft} ${prepLeft === 1 ? 'job' : 'jobs'} to get ahead on this week’s meals` } : null;
   const hour = new Date().getHours();
   const greeting = `Good ${hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening'}, ${data.household.name}`;
   const open = () => recipe ? router.push({ pathname: '/recipes/[id]', params: { id: recipe.id } }) : router.push('/recipes');
@@ -70,6 +76,7 @@ export function HomeScreen() {
     </Stack>
     <PaceCurve days={days} budgetMinor={budget} today={today} onOpenReceipt={() => setReceiptOpen(true)} />
     <Stack gap={0}>
+      {prepPrompt ? <QuietRow title={prepPrompt.title} description={prepPrompt.description} onPress={() => router.push('/prep')} /> : null}
       {planned.length ? <QuietRow title="Your week is ready" description="Review meals and your grocery list" onPress={() => router.navigate('/plan')} /> : null}
       <QuietRow title="Use it while it’s fresh" description={`${data.pantry[0]?.label ?? 'Your pantry'} · check what you have`} onPress={() => router.navigate('/pantry')} />
       <QuietRow title="Your kitchen" description={`${data.household.size} ${data.household.size === 1 ? 'person' : 'people'} · ${money(budget)} a week`} onPress={() => router.push('/household')} last />
