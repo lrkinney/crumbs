@@ -6,6 +6,7 @@ import { AppScreen } from '@/components/app-screen';
 import { PlateWheel, type WheelPlate } from '@/components/plate-wheel';
 import { QuietRow } from '@/features/home/home-hero';
 import { PaceCurve } from '@/features/home/pace-curve';
+import { ReceiptSheet } from '@/features/home/receipt-sheet';
 import { PlanCalendar } from '@/features/planning/plan-calendar';
 import { emptyPlate, recipePlate } from '@/features/recipes/recipe-card';
 import { findRecipe } from '@/fixtures/recipes';
@@ -26,12 +27,11 @@ export function HomeScreen() {
   const { data } = useApp();
   const today = localDate();
   const [date, setDate] = useState(today);
+  const [receiptOpen, setReceiptOpen] = useState(false);
   const budget = data.household.budgetMinor;
   const days = weekBudgetDays(data, today, budget);
   const selected = Math.max(0, days.findIndex(d => d.date === date));
   const byDay = days.map(d => data.meals.filter(m => m.date === d.date));
-  const titles: Record<string, string[]> = {};
-  for (const meal of data.meals) { const r = findRecipe(meal.recipeId); if (r) (titles[meal.date] ??= []).push(recipePresentation[r.id]?.title ?? r.title); }
   const plates: WheelPlate[] = days.map((d, i) => {
     const recipe = mealOf(byDay[i]) ? findRecipe(mealOf(byDay[i])!.recipeId) : undefined;
     // The empty plate is for days with nothing planned (recipePlate gives the same one to a recipe without a photo).
@@ -68,11 +68,12 @@ export function HomeScreen() {
       </Stack>
       {action}
     </Stack>
-    <PaceCurve days={days} budgetMinor={budget} today={today} selected={selected} onSelect={i => setDate(days[i].date)} titles={titles} />
+    <PaceCurve days={days} budgetMinor={budget} today={today} onOpenReceipt={() => setReceiptOpen(true)} />
     <Stack gap={0}>
       {planned.length ? <QuietRow title="Your week is ready" description="Review meals and your grocery list" onPress={() => router.navigate('/plan')} /> : null}
       <QuietRow title="Use it while it’s fresh" description={`${data.pantry[0]?.label ?? 'Your pantry'} · check what you have`} onPress={() => router.navigate('/pantry')} />
       <QuietRow title="Your kitchen" description={`${data.household.size} ${data.household.size === 1 ? 'person' : 'people'} · ${money(budget)} a week`} onPress={() => router.push('/household')} last />
     </Stack>
+    <ReceiptSheet visible={receiptOpen} onClose={() => setReceiptOpen(false)} />
   </AppScreen>;
 }
