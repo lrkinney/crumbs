@@ -7,9 +7,9 @@ import { layout } from '@/theme/layout';
 export interface FoodOption { foodId: string; label: string; aisle: string }
 
 /** Editable food field with an offline suggestion list layered above the input. */
-export function FoodAutocompleteField({ label, value, onChangeText, suggestions, onSelect, placeholder = 'Start typing a food' }: {
+export function FoodAutocompleteField({ label, value, onChangeText, suggestions, onSelect, onSubmit, placeholder = 'Start typing a food' }: {
   label: string; value: string; onChangeText: (value: string) => void; suggestions: FoodOption[];
-  onSelect: (food: FoodOption) => void; placeholder?: string;
+  onSelect: (food: FoodOption) => void; onSubmit?: (value: string) => void; placeholder?: string;
 }) {
   const [focused, setFocused] = useState(false);
   const matches = useMemo(() => {
@@ -29,7 +29,7 @@ export function FoodAutocompleteField({ label, value, onChangeText, suggestions,
       </ScrollView>
     </View> : null}
     <Field label={label} value={value} onChangeText={onChangeText} placeholder={placeholder}
-      onFocus={() => setFocused(true)} onBlur={() => setTimeout(() => setFocused(false), 180)} autoCorrect={false} />
+      onFocus={() => setFocused(true)} onSubmitEditing={onSubmit ? () => onSubmit(value) : undefined} blurOnSubmit={!onSubmit} returnKeyType={onSubmit ? 'done' : undefined} onBlur={() => setTimeout(() => setFocused(false), 180)} autoCorrect={false} />
   </View>;
 }
 

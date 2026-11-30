@@ -154,7 +154,10 @@ export function OnboardingScreen({ editing }: { editing?: string }) {
     {step === 'profile' ? <Stack gap={space.sm}><Field label="Your name" value={name} onChangeText={setName} maxLength={60} autoComplete="given-name" /><Text muted>A little planning. More room for life.</Text><InfoCard emphasized largeTitle title="A little setup. A lot less stress." description="Choose what matters to you. You can skip optional steps and change them later." /></Stack> : null}
     {step === 'avoid' ? <Stack gap={space.md}>{avoidanceGroups.map(group => <Stack key={group.title} gap={space.sm}><Text role="label">{group.title}</Text>{group.items.map(([title, description]) => <ChoiceCard key={title} multiple title={title} description={description} selected={avoided.includes(title)} onPress={() => setAvoided(items => toggle(items, title))} />)}</Stack>)}
       {avoided.filter(value => !avoidanceGroups.some(group => group.items.some(([title]) => title === value))).map(value => <ChoiceCard key={value} multiple title={value} selected onPress={() => setAvoided(items => toggle(items, value))} />)}
-      <Field label="Another ingredient to avoid" value={otherAvoided} onChangeText={setOtherAvoided} placeholder="Separate ingredients with commas" maxLength={500} />
+      <FoodAutocompleteField label="Another ingredient to avoid" value={otherAvoided} onChangeText={setOtherAvoided} placeholder="Type an ingredient to avoid"
+        suggestions={pantrySuggestions.filter(item => !avoided.includes(item.label))}
+        onSelect={item => { setAvoided(items => items.includes(item.label) ? items : [...items, item.label]); setOtherAvoided(''); }}
+        onSubmit={value => { const name = value.trim(); if (name) { setAvoided(items => items.includes(name) ? items : [...items, name]); setOtherAvoided(''); } }} />
     </Stack> : null}
     {step === 'dietary' ? <Stack gap={space.sm}>{([
       ['Any', 'No preference', 'Keep all recipe options open'], ['Vegetarian', 'Vegetarian', 'No meat or fish'], ['Vegan', 'Vegan', 'Plant based recipes'], ['Pescatarian', 'Pescatarian', 'Fish and plant based recipes'],
