@@ -7,6 +7,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Button, Dialog, Row, Stack, Text } from '@/components/ui';
 import { AppScreen, SettingsRow } from '@/components/app-screen';
 import { salesActive } from '@/services/sales';
+import { slotLabel, slotOf, sortMeals } from '@/services/meal-slots';
 import { findRecipe } from '@/fixtures/recipes';
 import { recipePresentation } from '@/fixtures/recipe-presentation';
 import type { Meal } from '@/models/domain';
@@ -14,7 +15,7 @@ import { useApp } from '@/state/app-state';
 import { localDate } from '@/services/planning';
 import { AddToPlan } from './add-to-plan';
 import { recipePlate } from '@/features/recipes/recipe-card';
-import { space, token } from '@/theme';
+import { colors, space, token } from '@/theme';
 
 export function PlanScreen() {
   const { data, change, busy, error } = useApp();
@@ -29,14 +30,14 @@ export function PlanScreen() {
   useEffect(() => { setDate(requestedDate && /^\d{4}-\d{2}-\d{2}$/.test(requestedDate) ? requestedDate : opening); }, [opening, requestedDate]);
   const editingRecipe = editing ? findRecipe(editing.recipeId) : undefined;
   if (!data.meals.length) return <PlanRecap />;
-  const onDate = data.meals.filter(m => m.date === date);
+  const onDate = sortMeals(data.meals.filter(m => m.date === date));
   return <AppScreen title="Current Plan" largeTitle back={false} bodyGap={space.md}>
     <PlanCalendar date={date} onChange={setDate} weekOf={date} pager />
     <Stack gap={space.lg} style={{ paddingTop: space.xl }}>
       {onDate.length ? onDate.map(meal => { const r = findRecipe(meal.recipeId); if (!r) return null;
         return <Pressable key={meal.id} accessibilityRole="button" accessibilityLabel={`Options for ${r.title}`} onPress={() => { setMenuMeal(meal); setMoveDate(meal.date); }}>
           <Row style={{ gap: space.gutter }}><Image source={recipePlate(r)} contentFit="contain" style={{ width: token('component.screen.action-bar-height'), aspectRatio: 1 }} />
-            <Stack gap={space.xxs} style={{ flex: 1 }}><Text role="body-strong">{recipePresentation[r.id]?.title ?? r.title}</Text><Text role="small" muted>{r.minutes} min · {meal.servings} servings</Text><Text role="small" muted>{meal.status === 'cooked' ? 'Cooked' : 'Dinner'}</Text></Stack>
+            <Stack gap={space.xxs} style={{ flex: 1 }}><Text role="label-small" style={{ color: colors.brand }}>{slotLabel(slotOf(meal)).toUpperCase()}</Text><Text role="body-strong">{recipePresentation[r.id]?.title ?? r.title}</Text><Text role="small" muted>{r.minutes} min · {meal.servings} servings</Text>{meal.status === 'cooked' ? <Text role="small" muted>Cooked</Text> : null}</Stack>
           </Row>
         </Pressable>;
       }) : <Stack><Text role="section">Your next plan starts here</Text><Text muted>Choose your first recipe to start a plan. Shared ingredients will help you decide what to add next.</Text></Stack>}

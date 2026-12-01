@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { PanResponder, Platform, Pressable, View, type ViewInstance, type ViewStyle } from 'react-native';
+import { PanResponder, Platform, Pressable, Text, View, type ViewInstance, type ViewStyle } from 'react-native';
+import { colors } from '@/theme';
 import { Image } from 'expo-image';
 import Animated, { Easing, cancelAnimation, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming, type SharedValue } from 'react-native-reanimated';
 
 type PlateImage = React.ComponentProps<typeof Image>['source'];
-export interface WheelPlate { key: string; source: PlateImage }
+export interface WheelPlate { key: string; source: PlateImage; /** More meals planned that day than the one on the plate. */ extra?: number }
 
 /**
  * The Home plate carousel: one plate per day on the same depth orbit as the onboarding screen. The selected day is the large plate in the
@@ -127,5 +128,8 @@ function WheelPlateView({ index, count, width, pos, sway, plate, reduced }: { in
   });
   return <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, top: 0, width: size, height: size }, style]}>
     <Image source={plate.source} contentFit="contain" style={{ width: '100%', height: '100%' }} accessible={false} />
+    {plate.extra ? <View style={{ position: 'absolute', top: size * 0.1, right: size * 0.1, minWidth: size * 0.15, height: size * 0.15, paddingHorizontal: size * 0.03, borderRadius: size * 0.075, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.brand }}>
+      <Text style={{ fontSize: size * 0.075, lineHeight: size * 0.1, color: colors.onBrand, fontFamily: 'MatterSemibold' }}>+{plate.extra}</Text>
+    </View> : null}
   </Animated.View>;
 }

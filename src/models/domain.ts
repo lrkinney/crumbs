@@ -8,9 +8,11 @@ export interface Recipe {
 }
 /** An ingredient swapped for this meal only. `foodId` is set when the swap is a known food, so the pantry check can use it. */
 export interface MealSwap { label: string; foodId?: string }
-export interface Meal { id: string; recipeId: string; date: string; servings: number; status: 'planned' | 'cooked'; portionFactor?: number; swaps?: Record<string, MealSwap> }
+export type MealSlot = 'breakfast' | 'lunch' | 'dinner';
+/** `slot` is the meal of the day; meals saved before slots existed count as dinner. */
+export interface Meal { slot?: MealSlot; id: string; recipeId: string; date: string; servings: number; status: 'planned' | 'cooked'; portionFactor?: number; swaps?: Record<string, MealSwap> }
 export interface PantryItem extends Ingredient { id: string; storage: 'fridge' | 'freezer' | 'cupboard'; useBy?: string }
-export interface Household { name: string; size: number; budgetMinor: number; dietaryPreference: 'Any' | 'Vegetarian' | 'Vegan' | 'Pescatarian'; mealTarget?: number; portionSize?: 'Light' | 'Standard' | 'Hearty'; avoidedIngredients?: string[]; nutritionGoals?: string[]; nutritionTargets?: { calories?: number; protein?: number }; accountEmailDraft?: string; invitationEmailDraft?: string; inviteCode?: string; prepDay?: number }
+export interface Household { name: string; size: number; budgetMinor: number; dietaryPreference: 'Any' | 'Vegetarian' | 'Vegan' | 'Pescatarian'; mealTarget?: number; portionSize?: 'Light' | 'Standard' | 'Hearty'; avoidedIngredients?: string[]; nutritionGoals?: string[]; nutritionTargets?: { calories?: number; protein?: number }; accountEmailDraft?: string; invitationEmailDraft?: string; inviteCode?: string; prepDay?: number; mealSlots?: MealSlot[] }
 /** A store flyer's sales: ingredients with a percentage off, until a date. */
 export interface Sales { store: string; validThrough: string; items: { foodId: string; label: string; percentOff: number }[] }
 export interface AppData {

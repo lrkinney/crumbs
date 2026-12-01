@@ -1,5 +1,6 @@
 import { imperialQuantity, purchaseQuantity } from './quantities.ts';
 import { recipeSavingsMinor } from './sales.ts';
+import { slotOf } from './meal-slots.ts';
 import { findRecipe } from '../fixtures/recipes.ts';
 import foodCatalog from '../../data/ingredients.json' with { type: 'json' };
 import type { AppData, Household, Ingredient, Meal, Recipe, Sales, ShoppingItem } from '../models/domain.ts';
@@ -76,7 +77,7 @@ export function addMeal(data: AppData, meal: Meal): AppData {
   if (!findRecipe(meal.recipeId) || !Number.isInteger(meal.servings) || meal.servings < 1 || meal.servings > 12 || !/^\d{4}-\d{2}-\d{2}$/.test(meal.date)) {
     throw new Error('Choose a recipe, date, and between 1 and 12 servings.');
   }
-  const current = data.meals.find(m => m.recipeId === meal.recipeId && m.date === meal.date && m.status === 'planned');
+  const current = data.meals.find(m => m.recipeId === meal.recipeId && m.date === meal.date && slotOf(m) === slotOf(meal) && m.status === 'planned');
   return { ...data, meals: current ? data.meals.map(m => m.id === current.id ? { ...m, servings: meal.servings, portionFactor: meal.portionFactor ?? m.portionFactor } : m) : [...data.meals, meal] };
 }
 export function recordPurchases(data: AppData): AppData {

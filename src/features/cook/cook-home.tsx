@@ -11,6 +11,7 @@ import type { Meal } from '@/models/domain';
 import { useApp } from '@/state/app-state';
 import { guideFor, prepDateFor, prepTasks } from '@/services/cooking';
 import { localDate, weekBounds } from '@/services/planning';
+import { mainMeal, slotLabel, slotOf, sortMeals } from '@/services/meal-slots';
 import { colors, space, token } from '@/theme';
 
 const weekday = new Intl.DateTimeFormat('en-US', { weekday: 'long' });
@@ -24,10 +25,11 @@ export function CookHome() {
   const { data } = useApp();
   const today = localDate();
   const { start: weekStart, end } = weekBounds(today);
-  const week = data.meals.filter(m => m.date >= weekStart && m.date <= end).sort((a, b) => a.date.localeCompare(b.date));
+  const week = sortMeals(data.meals.filter(m => m.date >= weekStart && m.date <= end));
   const todays = week.filter(m => m.date === today);
-  const hero = todays.find(m => m.status === 'planned') ?? todays[0];
-  const rest = week.filter(m => m !== hero && m.date >= today);
+  const hero = mainMeal(todays);
+  const alsoToday = todays.filter(m => m !== hero);
+  const rest = week.filter(m => m.date > today);
   const prepDay = prepDateFor(data, today);
   const tasks = prepTasks(data, today);
   const done = tasks.filter(t => t.done).length;
@@ -42,9 +44,13 @@ export function CookHome() {
     {hero ? <HeroMeal meal={hero} today={today} /> : <Stack gap={space.xs}><Text role="label" style={{ color: colors.brand }}>Today</Text><Text role="section">Nothing to cook today</Text>
       <Text muted>{rest[0] ? `Next up: ${titleOf(rest[0])} on ${weekday.format(noon(rest[0].date))}.` : 'Your cooked meals are below.'}</Text></Stack>}
     <QuietRow title={`Prep day · ${shortDate.format(noon(prepDay))}`} description={prepStatus} onPress={() => router.push('/prep')} last />
+    {alsoToday.length ? <Stack gap={space.sm}>
+      <Text role="section" accessibilityRole="header">Also today</Text>
+      {alsoToday.map(meal => <WeekRow key={meal.id} meal={meal} today={today} />)}
+    </Stack> : null}
     {rest.length ? <Stack gap={space.sm}>
       <Text role="section" accessibilityRole="header">This week</Text>
-      {rest.map(meal => <WeekRow key={meal.id} meal={meal} />)}
+      {rest.map(meal => <WeekRow key={meal.id} meal={meal} today={today} />)}
     </Stack> : null}
   </AppScreen>;
 }
@@ -59,7 +65,7 @@ function HeroMeal({ meal, today }: { meal: Meal; today: string }) {
       <Image source={recipePlate(recipe, 'hero')} contentFit="contain" style={{ width: 220, height: 220 }} accessible={false} />
     </Pressable>
     <Stack gap={space.xs}>
-      <Text role="label" style={{ color: colors.brand }}>{cooked ? 'Cooked today' : meal.date === today && new Date().getHours() >= 15 ? 'Tonight' : 'Today'}</Text>
+      <Text role="label" style={{ color: colors.brand }}>{cooked ? `${slotLabel(slotOf(meal))} cooked` : slotOf(meal) !== 'dinner' ? slotLabel(slotOf(meal)) : meal.date === today && new Date().getHours() >= 15 ? 'Tonight' : 'Today'}</Text>
       <Text role="display" accessibilityRole="header">{titleOf(meal)}</Text>
       <Text muted>{recipe.minutes} min · {meal.servings} {meal.servings === 1 ? 'serving' : 'servings'} · {steps} steps</Text>
     </Stack>
@@ -67,7 +73,7 @@ function HeroMeal({ meal, today }: { meal: Meal; today: string }) {
   </Stack>;
 }
 
-function WeekRow({ meal }: { meal: Meal }) {
+function WeekRow({ meal, today }: { meal: Meal; today: string }) {
   const recipe = findRecipe(meal.recipeId);
   if (!recipe) return null;
   const cooked = meal.status === 'cooked';
@@ -76,7 +82,7 @@ function WeekRow({ meal }: { meal: Meal }) {
     <Row style={{ gap: space.sm, paddingVertical: space.xs, borderBottomWidth: token('semantic.border.default'), borderBottomColor: colors.border }}>
       <Image source={recipePlate(recipe, 'tile')} contentFit="contain" style={{ width: 52, height: 52 }} accessible={false} />
       <Stack gap={0} style={{ flex: 1 }}>
-        <Text role="caption" muted>{weekday.format(noon(meal.date))}</Text>
+        <Text role="caption" muted>{meal.date === today ? 'Today' : weekday.format(noon(meal.date))} · {slotLabel(slotOf(meal))}</Text>
         <Text role="body-strong">{titleOf(meal)}</Text>
       </Stack>
       <View><Text role="label" style={{ color: cooked ? colors.muted : colors.brand }}>{cooked ? 'Cooked' : 'Start ›'}</Text></View>

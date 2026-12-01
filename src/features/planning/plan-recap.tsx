@@ -6,7 +6,13 @@ import { InlineRow } from '@/components/inline-row';
 import { useApp } from '@/state/app-state';
 import { localDate, money, nextDays } from '@/services/planning';
 import { salesActive } from '@/services/sales';
+import { MEAL_SLOTS, plannedSlots, slotLabel } from '@/services/meal-slots';
 import { colors, token } from '@/theme';
+
+const mealsLabel = (h: Parameters<typeof plannedSlots>[0] & { mealTarget?: number }) => {
+  const slots = plannedSlots(h).map(s => slotLabel(s).toLowerCase() + 's');
+  return `${h.mealTarget ?? 7} days · ${slots.length > 1 ? `${slots.slice(0, -1).join(', ')} and ${slots.at(-1)}` : slots[0]}`;
+};
 
 type Open = 'week' | 'people' | 'dinners' | 'budget' | null;
 
@@ -14,6 +20,7 @@ type Open = 'week' | 'people' | 'dinners' | 'budget' | null;
 export function PlanRecap() {
   const { data, change, busy, error } = useApp();
   const [open, setOpen] = useState<Open>(null);
+  const slots = plannedSlots(data.household);
   const [budget, setBudget] = useState(String(data.household.budgetMinor / 100));
   const [invalid, setInvalid] = useState('');
   const toggle = (row: Exclude<Open, null>) => setOpen(current => current === row ? null : row);
@@ -37,8 +44,11 @@ export function PlanRecap() {
       <InlineRow label="Household" value={`${data.household.size} ${data.household.size === 1 ? 'person' : 'people'} · ${(data.household.portionSize ?? 'Standard').toLowerCase()} portions`} open={open === 'people'} onToggle={() => toggle('people')}>
         <Stepper bare label="People" value={data.household.size} disabled={busy} onChange={size => void change(d => ({ ...d, household: { ...d.household, size } }))} />
       </InlineRow>
-      <InlineRow label="Dinners to plan" value={`${data.household.mealTarget ?? 7} dinners`} open={open === 'dinners'} onToggle={() => toggle('dinners')}>
-        <Stepper bare label="Dinners" value={data.household.mealTarget ?? 7} max={7} disabled={busy} onChange={mealTarget => void change(d => ({ ...d, household: { ...d.household, mealTarget } }))} />
+      <InlineRow label="Meals to plan" value={mealsLabel(data.household)} open={open === 'dinners'} onToggle={() => toggle('dinners')}>
+        <Text role="small" muted>Which meals, and how many days of them.</Text>
+        <Row style={{ flexWrap: 'wrap' }}>{MEAL_SLOTS.map(slot => { const on = slots.includes(slot); return <Chip key={slot} label={slotLabel(slot)} selected={on}
+          onPress={() => { const next = on ? slots.filter(s => s !== slot) : [...slots, slot]; if (next.length) void change(d => ({ ...d, household: { ...d.household, mealSlots: MEAL_SLOTS.filter(s => next.includes(s)) } })); }} />; })}</Row>
+        <Stepper bare label="Days" value={data.household.mealTarget ?? 7} max={7} disabled={busy} onChange={mealTarget => void change(d => ({ ...d, household: { ...d.household, mealTarget } }))} />
       </InlineRow>
       <InlineRow label="Weekly grocery budget" value={`${money(data.household.budgetMinor)} estimate`} open={open === 'budget'} onToggle={() => toggle('budget')}>
         <Field label="Weekly amount ($)" value={budget} onChangeText={setBudget} keyboardType="decimal-pad" error={invalid} />

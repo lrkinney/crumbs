@@ -227,3 +227,24 @@ test('weeks start on the weekday the plan starts on, for budgets and prep day to
     assert.equal(prepDateFor({ ...d, household: { ...d.household, prepDay: 2 } }, '2026-12-03'), '2026-12-01');
   } finally { setFirstWeekday(0); }
 });
+
+test('meal slots: ordering, the main meal of a day, the next free slot and the weekly goal', async () => {
+  const { sortMeals, mainMeal, nextFreeSlot, mealGoal, plannedSlots, slotOf } = await import('../src/services/meal-slots.ts');
+  const m = (id, date, slot, status = 'planned') => ({ id, date, slot, status });
+  assert.deepEqual(sortMeals([m('d', '2026-12-02', 'dinner'), m('b', '2026-12-02', 'breakfast'), m('x', '2026-12-01', undefined)]).map(x => x.id), ['x', 'b', 'd'], 'unslotted meals sort as dinners');
+  assert.equal(slotOf({}), 'dinner');
+  assert.equal(mainMeal([m('b', 'd', 'breakfast'), m('d', 'd', 'dinner')]).id, 'b', 'the first still to cook');
+  assert.equal(mainMeal([m('b', 'd', 'breakfast', 'cooked'), m('d', 'd', 'dinner', 'cooked')]).id, 'd', 'all cooked: the dinner');
+  assert.equal(mainMeal([]), undefined);
+  const both = { mealSlots: ['dinner', 'lunch'] };
+  assert.deepEqual(plannedSlots(both), ['lunch', 'dinner']);
+  assert.deepEqual(plannedSlots({}), ['dinner']);
+  assert.equal(nextFreeSlot([], both), 'lunch');
+  assert.equal(nextFreeSlot([m('l', 'd', 'lunch')], both), 'dinner');
+  assert.equal(nextFreeSlot([m('l', 'd', 'lunch'), m('d', 'd', 'dinner')], both), 'dinner', 'everything taken: another dinner');
+  assert.equal(mealGoal({ mealTarget: 5, mealSlots: ['lunch', 'dinner'] }), 10);
+  assert.equal(mealGoal({}), 7);
+  const d = initialData(); d.household.mealSlots = ['lunch', 'dinner']; d.meals = [{ id: 'a', recipeId: 'tofu-piccata', date: '2026-12-02', servings: 2, status: 'planned', slot: 'lunch' }];
+  assert.doesNotThrow(() => parseData(JSON.stringify(d)));
+  d.household.mealSlots = ['brunch']; assert.throws(() => parseData(JSON.stringify(d)));
+});

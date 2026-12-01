@@ -47,14 +47,15 @@ export function RecipeImage({ recipe, large, size, compact }: { recipe: Recipe; 
     contentFit="contain" accessibilityLabel={recipePresentation[recipe.id]?.title ?? recipe.title} /></View>;
 }
 /** Figma Recipe Card 112:1075: unboxed image, 12pt gap, label, compact facts. */
-export function RecipeCard({ recipe, planned, overlap, width, adds, flag, sale }: { recipe: Recipe; planned?: boolean; overlap?: number; width?: number; flag?: string; sale?: boolean; adds?: { addMinor: number; leftMinor: number; servings: number } }) {
+export function RecipeCard({ recipe, planned, overlap, width, adds, flag, sale, selection }: { recipe: Recipe; planned?: boolean; overlap?: number; width?: number; flag?: string; sale?: boolean; selection?: { picked: boolean; toggle: () => void }; adds?: { addMinor: number; leftMinor: number; servings: number } }) {
   const p = recipePresentation[recipe.id];
   return <Pressable accessibilityRole="button" accessibilityLabel={`View ${p?.title ?? recipe.title}`} testID={`recipe-tile-${recipe.id}`}
-    onPress={() => router.push({ pathname: '/recipes/[id]', params: { id: recipe.id } })} style={[styles.tile, width ? { width } : { flex: 1 }]}>
+    accessibilityState={selection ? { checked: selection.picked } : undefined} onPress={() => selection ? selection.toggle() : router.push({ pathname: '/recipes/[id]', params: { id: recipe.id } })} style={[styles.tile, width ? { width } : { flex: 1 }]}>
     <View style={styles.artwork}>
       <Image source={recipePlate(recipe, 'tile')} style={[styles.tileImage, planned && { opacity: token('component.media.opacity.planned') }]} contentFit="contain" accessible={false} />
       {planned ? <View style={styles.planned}><Text role="body-strong" muted>Already Planned</Text></View> : null}
-      {sale && !planned ? <View style={styles.sale}><Text role="caption" style={{ color: colors.onBrand }}>On sale</Text></View> : null}
+      {selection ? <View style={[styles.pick, selection.picked && { backgroundColor: colors.brand, borderColor: colors.brand }]}>{selection.picked ? <Icon name="check" size={token('component.icon.size.small')} color={colors.onBrand} /> : null}</View> : null}
+      {sale && !planned && !selection ? <View style={styles.sale}><Text role="caption" style={{ color: colors.onBrand }}>On sale</Text></View> : null}
       {overlap && !planned ? <Row style={styles.overlap}><Text role="caption" style={{ color: colors.onBrand }}>{overlap}</Text><Icon name="layers" size={token('component.icon.size.small')} color={colors.onBrand} /></Row> : null}
     </View>
     <Stack gap={0}><Text role="body-strong" muted>{p?.title ?? recipe.title}</Text>
@@ -65,18 +66,19 @@ export function RecipeCard({ recipe, planned, overlap, width, adds, flag, sale }
     </Stack>
   </Pressable>;
 }
-export function RecipeGrid({ recipes, plannedIds = [], overlapFor, addsFor, flagFor, saleFor }: { recipes: Recipe[]; plannedIds?: string[]; saleFor?: (recipe: Recipe) => boolean; flagFor?: (recipe: Recipe) => string | undefined; overlapFor?: (recipe: Recipe) => number; addsFor?: (recipe: Recipe) => { addMinor: number; leftMinor: number; servings: number } }) {
+export function RecipeGrid({ recipes, plannedIds = [], overlapFor, addsFor, flagFor, saleFor, selected, onToggle }: { recipes: Recipe[]; plannedIds?: string[]; selected?: string[]; onToggle?: (recipe: Recipe) => void; saleFor?: (recipe: Recipe) => boolean; flagFor?: (recipe: Recipe) => string | undefined; overlapFor?: (recipe: Recipe) => number; addsFor?: (recipe: Recipe) => { addMinor: number; leftMinor: number; servings: number } }) {
   const viewport = useWindowDimensions();
   const [width, setWidth] = useState(recipeTileWidth(viewport.width) * 2 + layout.gridGap);
   const tileWidth = (width - layout.gridGap) / 2;
   return <View testID="recipe-grid" style={styles.grid} onLayout={e => setWidth(e.nativeEvent.layout.width)}>
-    {recipes.map(recipe => <RecipeCard key={recipe.id} recipe={recipe} width={tileWidth} planned={plannedIds.includes(recipe.id)} overlap={overlapFor?.(recipe)} adds={addsFor?.(recipe)} flag={flagFor?.(recipe)} sale={saleFor?.(recipe)} />)}
+    {recipes.map(recipe => <RecipeCard key={recipe.id} recipe={recipe} width={tileWidth} planned={plannedIds.includes(recipe.id)} overlap={overlapFor?.(recipe)} adds={addsFor?.(recipe)} flag={flagFor?.(recipe)} sale={saleFor?.(recipe)} selection={selected && onToggle ? { picked: selected.includes(recipe.id), toggle: () => onToggle(recipe) } : undefined} />)}
   </View>;
 }
 const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: layout.gridGap, rowGap: layout.gridGap, alignItems: 'flex-start' },
   tile: { gap: layout.tileGap }, artwork: { width: '100%', aspectRatio: 1 }, tileImage: { width: '100%', height: '100%' },
   planned: { position: 'absolute', inset: 0, justifyContent: 'center', alignItems: 'center' },
+  pick: { position: 'absolute', top: space.xs, left: space.xs, width: 26, height: 26, borderRadius: 13, borderWidth: 2, borderColor: colors.border, backgroundColor: colors.canvas, alignItems: 'center', justifyContent: 'center' },
   sale: { position: 'absolute', top: space.xs, left: space.xs, backgroundColor: colors.brand, borderRadius: token('semantic.radius.control'), paddingHorizontal: space.xs, paddingVertical: token('foundation.space.2') },
   overlap: { position: 'absolute', top: space.xs, right: space.xs, gap: space.xxs, backgroundColor: token('semantic.color.overlap.surface'), borderRadius: token('semantic.radius.control'), paddingHorizontal: space.xs, paddingVertical: token('foundation.space.2') },
 });

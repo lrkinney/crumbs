@@ -7,7 +7,9 @@ import { useState } from 'react';
 import { router } from 'expo-router';
 import { clearDraftSwaps, useDraftSwaps } from '@/state/draft-swaps';
 import { restrictionLabel, restrictionsIn } from '@/services/restrictions';
-import { Button, Dialog, Row, Stack, Stepper, Text } from '@/components/ui';
+import { MEAL_SLOTS, mealGoal, nextFreeSlot, slotLabel, slotOf } from '@/services/meal-slots';
+import type { MealSlot } from '@/models/domain';
+import { Button, Chip, Dialog, Row, Stack, Stepper, Text } from '@/components/ui';
 import type { Meal, Recipe } from '@/models/domain';
 import { useApp } from '@/state/app-state';
 import { addMeal, householdPortionFactor, localDate, dateLabel, money, recipeCostMinor, weekBounds, weekBudgetStatus } from '@/services/planning';
@@ -18,6 +20,7 @@ export function AddToPlan({ recipe, onClose, meal, servings: initialServings }: 
   const { data, change, busy, error } = useApp();
   const [servings, setServings] = useState(initialServings ?? meal?.servings ?? data.household.size);
   const [date, setDate] = useState(meal?.date ?? '');
+  const [slotChoice, setSlotChoice] = useState<MealSlot | null>(meal ? slotOf(meal) : null);
   const [saved, setSaved] = useState(false);
   const draftSwaps = useDraftSwaps(recipe.id);
   // A recipe with something on the avoid list asks before it goes in the plan.
@@ -25,10 +28,12 @@ export function AddToPlan({ recipe, onClose, meal, servings: initialServings }: 
   const flagged = hits.length > 0 && !meal;
   const [overviewOpen, setOverviewOpen] = useState(true);
   // Once the week has as many dinners as the Dinners goal, the confirmation turns into a nudge to go and shop.
-  const goal = data.household.mealTarget ?? 7;
+  const goal = mealGoal(data.household);
   const week = date ? weekBounds(date) : null;
   const plannedThisWeek = week ? data.meals.filter(m => m.status === 'planned' && m.date >= week.start && m.date <= week.end).length : 0;
   const weekDone = saved && !meal && plannedThisWeek >= goal;
+  const dayMeals = data.meals.filter(m => m.date === date);
+  const slot = slotChoice ?? nextFreeSlot(dayMeals, data.household);
   const plannedOnDay = data.meals.filter(planned => planned.date === date && planned.status === 'planned');
   // What this meal does to that week's budget, and a cheaper recipe that still fits when it would go over.
   const factor = householdPortionFactor(data.household);
@@ -42,12 +47,12 @@ export function AddToPlan({ recipe, onClose, meal, servings: initialServings }: 
   const submit = async () => {
     if (!date || busy) return;
     const ok = await change(current => meal
-      ? { ...current, meals: current.meals.map(m => m.id === meal.id ? { ...m, servings, date } : m) }
-      : addMeal(current, { id: `meal-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, recipeId: recipe.id, date, servings, status: 'planned', portionFactor: householdPortionFactor(current.household), ...(Object.keys(draftSwaps).length ? { swaps: draftSwaps } : {}) }));
+      ? { ...current, meals: current.meals.map(m => m.id === meal.id ? { ...m, servings, date, slot } : m) }
+      : addMeal(current, { id: `meal-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, recipeId: recipe.id, date, servings, slot, status: 'planned', portionFactor: householdPortionFactor(current.household), ...(Object.keys(draftSwaps).length ? { swaps: draftSwaps } : {}) }));
     if (ok) { if (!meal) clearDraftSwaps(recipe.id); setSaved(true); }
   };
   return <Dialog title={weekDone ? 'Your week is planned!' : saved ? `${recipePresentation[recipe.id]?.title ?? recipe.title} added to your plan!` : meal ? 'Edit your meal' : 'Which day should we add it to?'} visible onClose={onClose}>
-    {saved ? <Stack gap={space.xl}><Text muted>{weekDone ? `That’s ${plannedThisWeek} ${plannedThisWeek === 1 ? 'dinner' : 'dinners'}, your goal for the week. Ready to see what you need to buy?` : `Added to ${dateLabel(date)}. ${meal ? 'Keep browsing or view your plan.' : `${plannedThisWeek} of ${goal} dinners planned this week.`}`}</Text>
+    {saved ? <Stack gap={space.xl}><Text muted>{weekDone ? `That’s ${plannedThisWeek} ${plannedThisWeek === 1 ? 'meal' : 'meals'}, your goal for the week. Ready to see what you need to buy?` : `Added to ${dateLabel(date)}, ${slotLabel(slot).toLowerCase()}. ${meal ? 'Keep browsing or view your plan.' : `${plannedThisWeek} of ${goal} meals planned this week.`}`}</Text>
       <Row style={{ gap: space.lg }}><Button label="Keep Browsing" variant={weekDone ? 'secondary' : 'primary'} style={{ flex: 1, minHeight: token('component.button.height.large') }} onPress={() => { onClose(); router.replace('/recipes'); }} testID="keep-browsing" />
         {weekDone ? <Button label="Go to list" style={{ flex: 1, minHeight: token('component.button.height.large') }} onPress={() => { onClose(); router.navigate('/shop'); }} testID="go-to-list" />
           : <Button label="Go to Plan" style={{ flex: 1, minHeight: token('component.button.height.large') }} onPress={() => { onClose(); router.navigate({ pathname: '/plan', params: { date } }); }} />}</Row>
@@ -69,6 +74,7 @@ export function AddToPlan({ recipe, onClose, meal, servings: initialServings }: 
           }) : <Text role="small" muted>No meals planned for this day yet.</Text>}
         </Stack> : null}
       </Stack> : null}
+      {date ? <Row style={{ flexWrap: 'wrap' }}>{MEAL_SLOTS.map(value => <Chip key={value} label={slotLabel(value)} selected={slot === value} onPress={() => setSlotChoice(value)} />)}</Row> : null}
       <Stepper bare label="Servings" value={servings} onChange={setServings} disabled={busy} />
       {status ? <Stack gap={space.xs}>
         <BudgetImpact status={status} addMinor={add} />
@@ -86,7 +92,7 @@ export function AddToPlan({ recipe, onClose, meal, servings: initialServings }: 
         <Button label="Add anyway" variant="secondary" style={{ flex: 1 }} disabled={!date} onPress={() => void submit()} busy={busy} testID="confirm-add-to-plan" />
         {over ? <Button label="See cheaper" style={{ flex: 1 }} disabled={busy} onPress={() => { onClose(); router.replace({ pathname: '/recipes', params: { fits: '1' } }); }} />
           : <Button label="Find another" style={{ flex: 1 }} disabled={busy} onPress={() => { onClose(); router.replace('/recipes'); }} />}
-      </Row> : <Button label={meal ? 'Save changes' : date ? `Add to ${dateLabel(date)}` : 'Choose a day to continue'} disabled={!date} onPress={() => void submit()} busy={busy} testID="confirm-add-to-plan" />}
+      </Row> : <Button label={meal ? 'Save changes' : date ? `Add to ${dateLabel(date)}, ${slotLabel(slot).toLowerCase()}` : 'Choose a day to continue'} disabled={!date} onPress={() => void submit()} busy={busy} testID="confirm-add-to-plan" />}
       <Button label="Cancel" variant="ghost" onPress={onClose} disabled={busy} />
     </Stack>}
   </Dialog>;
