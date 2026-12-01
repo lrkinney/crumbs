@@ -47,7 +47,7 @@ export function RecipeImage({ recipe, large, size, compact }: { recipe: Recipe; 
     contentFit="contain" accessibilityLabel={recipePresentation[recipe.id]?.title ?? recipe.title} /></View>;
 }
 /** Figma Recipe Card 112:1075: unboxed image, 12pt gap, label, compact facts. */
-export function RecipeCard({ recipe, planned, overlap, width, adds }: { recipe: Recipe; planned?: boolean; overlap?: number; width?: number; adds?: { addMinor: number; leftMinor: number } }) {
+export function RecipeCard({ recipe, planned, overlap, width, adds }: { recipe: Recipe; planned?: boolean; overlap?: number; width?: number; adds?: { addMinor: number; leftMinor: number; servings: number } }) {
   const p = recipePresentation[recipe.id];
   return <Pressable accessibilityRole="button" accessibilityLabel={`View ${p?.title ?? recipe.title}`} testID={`recipe-tile-${recipe.id}`}
     onPress={() => router.push({ pathname: '/recipes/[id]', params: { id: recipe.id } })} style={[styles.tile, width ? { width } : { flex: 1 }]}>
@@ -58,12 +58,12 @@ export function RecipeCard({ recipe, planned, overlap, width, adds }: { recipe: 
     </View>
     <Stack gap={0}><Text role="body-strong" muted>{p?.title ?? recipe.title}</Text>
       <Row style={{ justifyContent: 'space-between', gap: space.xxs }}><Text role="caption" muted>{p?.tileCalories ?? '—'} kcal.</Text><Text role="caption" muted>{p?.priceMinor != null ? money(p.priceMinor) : '$—'}/serving</Text></Row>
-      {adds && adds.addMinor > 0 ? <Text role="caption" style={adds.leftMinor - adds.addMinor < 0 ? { color: warningText, fontFamily: 'MatterSemibold' } : { color: colors.brand, fontFamily: 'MatterSemibold' }}>
-        {adds.leftMinor - adds.addMinor < 0 ? `Adds ${money(adds.addMinor)} · ${money(adds.addMinor - adds.leftMinor)} over` : `Adds ${money(adds.addMinor)} · leaves ${money(adds.leftMinor - adds.addMinor)}`}</Text> : null}
+      {adds && adds.addMinor > 0 ? <Text role="caption" muted={adds.leftMinor >= adds.addMinor} style={adds.leftMinor < adds.addMinor ? { color: warningText, fontFamily: 'MatterSemibold' } : undefined}>
+        {`${money(adds.addMinor)} for ${adds.servings} ${adds.servings === 1 ? 'serving' : 'servings'}${adds.leftMinor < adds.addMinor ? ' · over budget' : ''}`}</Text> : null}
     </Stack>
   </Pressable>;
 }
-export function RecipeGrid({ recipes, plannedIds = [], overlapFor, addsFor }: { recipes: Recipe[]; plannedIds?: string[]; overlapFor?: (recipe: Recipe) => number; addsFor?: (recipe: Recipe) => { addMinor: number; leftMinor: number } }) {
+export function RecipeGrid({ recipes, plannedIds = [], overlapFor, addsFor }: { recipes: Recipe[]; plannedIds?: string[]; overlapFor?: (recipe: Recipe) => number; addsFor?: (recipe: Recipe) => { addMinor: number; leftMinor: number; servings: number } }) {
   const viewport = useWindowDimensions();
   const [width, setWidth] = useState(recipeTileWidth(viewport.width) * 2 + layout.gridGap);
   const tileWidth = (width - layout.gridGap) / 2;

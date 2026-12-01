@@ -51,7 +51,7 @@ export function BrowseScreen() {
     <Row><Chip label="Fits my budget" selected={fitsOnly} onPress={() => setFitsOnly(v => !v)} /></Row>
     {filter !== 'All' ? <Row><Chip label={filter} selected onPress={() => setFiltersVisible(true)} /><Button label="Clear" compact variant="ghost" onPress={() => setFilter('All')} /></Row> : null}
     {maxMinutes < 60 ? <Row><Chip label={minuteDescription(maxMinutes)} selected onPress={() => setFiltersVisible(true)} /><Button label="Clear time" compact variant="ghost" onPress={() => setMaxMinutes(60)} /></Row> : null}
-    <RecipeGrid recipes={results} plannedIds={data.meals.filter(m => m.status === 'planned').map(m => m.recipeId)} overlapFor={r => r.ingredients.filter(i => shared.has(i.foodId)).length} addsFor={r => ({ addMinor: addFor(r), leftMinor: status.leftMinor })} />
+    <RecipeGrid recipes={results} plannedIds={data.meals.filter(m => m.status === 'planned').map(m => m.recipeId)} overlapFor={r => r.ingredients.filter(i => shared.has(i.foodId)).length} addsFor={r => ({ addMinor: addFor(r), leftMinor: status.leftMinor, servings: data.household.size })} />
     {!results.length ? <Stack><Text role="section">No recipes found</Text><Text muted>Try fewer filters or another ingredient.</Text><Button label="Clear filters" onPress={() => { setFilter('All'); setMaxMinutes(60); setQuery(''); setFitsOnly(false); }} /></Stack> : null}
     <Dialog visible={filtersVisible} title="Find your kind of food" onClose={() => setFiltersVisible(false)}>
       <Stack gap={space.xs}><Text role="label">Total time</Text><TimeSlider value={maxMinutes} onChange={setMaxMinutes} /></Stack>
