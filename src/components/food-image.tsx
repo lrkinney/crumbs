@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import { View } from 'react-native';
 import { colors, token } from '@/theme';
 import { layout } from '@/theme/layout';
-import { Icon } from '@/components/ui';
+import { Icon, Text } from '@/components/ui';
 import { generatedIngredientImages } from './ingredient-images.generated';
 
 const images: Record<string, number> = {
@@ -32,5 +32,17 @@ export function FoodChevron() {
         borderColor: colors.muted, transform: [{ rotate: '45deg' }],
       }} />
     </View>
+  </View>;
+}
+
+/** An ingredient photo with the overlap badge in its corner when the ingredient is also in other planned recipes. */
+export function IngredientPhoto({ foodId, overlap, size }: { foodId: string; overlap?: number; size?: number }) {
+  return <View>
+    <FoodImage foodId={foodId} size={size} />
+    {overlap ? <View accessible accessibilityLabel={`Also in ${overlap} other planned ${overlap === 1 ? 'recipe' : 'recipes'}`}
+      style={{ position: 'absolute', top: 0, right: 0, flexDirection: 'row', alignItems: 'center', gap: 2, backgroundColor: token('semantic.color.overlap.surface'), borderRadius: token('semantic.radius.control'), paddingHorizontal: token('foundation.space.6'), paddingVertical: token('foundation.space.2') }}>
+      {overlap > 1 ? <Text role="caption" style={{ color: colors.onBrand }}>{overlap}</Text> : null}
+      <Icon name="layers" size={token('component.icon.size.small')} color={colors.onBrand} />
+    </View> : null}
   </View>;
 }

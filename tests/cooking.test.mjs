@@ -109,3 +109,14 @@ test('every guided step without a clip or headline number has a photo shot, and 
   for (const guide of Object.values(cookGuides)) for (const step of guide.steps) if (!step.media && !step.fact) wanted.push(`${guide.recipeId}/${step.id}`);
   assert.deepEqual(Object.keys(SHOTS).sort(), wanted.sort());
 });
+
+test('shared ingredients count the other planned recipes that use them', async () => {
+  const { sharedIngredientCounts } = await import('../src/services/planning.ts');
+  const d = initialData();
+  d.meals = [meal('a', 'honey-sriracha-chicken', '2026-12-01'), meal('b', 'chicken-souvlaki', '2026-12-02'), meal('c', 'tofu-piccata', '2026-12-03', { status: 'cooked' })];
+  const counts = sharedIngredientCounts(d, 'honey-sriracha-chicken');
+  assert.equal(counts.chicken, 1, 'souvlaki also uses chicken');
+  assert.equal(counts.asparagus, undefined, 'no other planned recipe uses asparagus');
+  assert.equal(sharedIngredientCounts(d, 'tofu-piccata').garlic, 2, 'both planned recipes use garlic');
+  assert.deepEqual(sharedIngredientCounts(initialData(), 'tofu-piccata'), {}, 'nothing planned, nothing shared');
+});

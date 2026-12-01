@@ -46,7 +46,9 @@ export function OnboardingScreen({ editing }: { editing?: string }) {
   const [reviewEditing, setReviewEditing] = useState(false);
   const [name, setName] = useState(editing || data.onboardingComplete ? data.household.name : '');
   const [size, setSize] = useState(data.household.size);
-  const [budget, setBudget] = useState(String(data.household.budgetMinor / 100));
+  // A fresh setup starts with nothing picked; editing later starts from what was saved.
+  const returning = !!editing || data.onboardingComplete;
+  const [budget, setBudget] = useState(returning ? String(data.household.budgetMinor / 100) : '');
   const [preference, setPreference] = useState<Household['dietaryPreference']>(data.household.dietaryPreference);
   const [portion, setPortion] = useState<NonNullable<Household['portionSize']>>(data.household.portionSize ?? 'Standard');
   const [avoided, setAvoided] = useState(data.household.avoidedIngredients ?? []);
@@ -54,7 +56,7 @@ export function OnboardingScreen({ editing }: { editing?: string }) {
   const [goals, setGoals] = useState(data.household.nutritionGoals ?? []);
   const [calories, setCalories] = useState(String(data.household.nutritionTargets?.calories ?? ''));
   const [protein, setProtein] = useState(String(data.household.nutritionTargets?.protein ?? ''));
-  const [pantry, setPantry] = useState(data.pantry);
+  const [pantry, setPantry] = useState(returning ? data.pantry : []);
   const [food, setFood] = useState('');
   const [amount, setAmount] = useState('1');
   const [unit, setUnit] = useState<InputUnit>('each');
@@ -83,7 +85,7 @@ export function OnboardingScreen({ editing }: { editing?: string }) {
   });
   function validate() {
     if ((step === 'profile' || step === 'review') && (!name.trim() || name.trim().length > 60)) return 'Add a name with up to 60 characters.';
-    if ((step === 'budget' || step === 'review') && (!Number.isFinite(Number(budget)) || Number(budget) < .01 || Number(budget) > 10000)) return 'Enter a weekly budget between $0.01 and $10,000.';
+    if ((step === 'budget' || (step === 'review' && budget.trim())) && (!Number.isFinite(Number(budget)) || Number(budget) < .01 || Number(budget) > 10000)) return 'Enter a weekly budget between $0.01 and $10,000.';
     if ((step === 'targets' || step === 'review') && [calories, protein].some(s => s.trim() && (!Number.isFinite(Number(s)) || Number(s) <= 0))) return 'Use positive numbers for your targets, or leave them blank.';
     if ((step === 'avoid' || step === 'review') && allAvoided.some(s => s.length > 100)) return 'Keep each ingredient name under 100 characters.';
     if (step === 'account' && !emailValid(accountEmail.trim())) return 'Enter a valid email address.';
@@ -93,7 +95,7 @@ export function OnboardingScreen({ editing }: { editing?: string }) {
   }
   async function save(complete: boolean) {
     const message = validate(); if (message) { setError(message); return; }
-    const household: Household = { ...data.household, name: name.trim() || data.household.name, size, budgetMinor: Math.round(Number(budget) * 100), dietaryPreference: preference, portionSize: portion,
+    const household: Household = { ...data.household, name: name.trim() || data.household.name, size, budgetMinor: budget.trim() ? Math.round(Number(budget) * 100) : data.household.budgetMinor, dietaryPreference: preference, portionSize: portion,
       avoidedIngredients: allAvoided, nutritionGoals: goals,
       nutritionTargets: { ...(calories.trim() ? { calories: Number(calories) } : {}), ...(protein.trim() ? { protein: Number(protein) } : {}) },
       accountEmailDraft: accountDraft, inviteCode };
@@ -108,8 +110,8 @@ export function OnboardingScreen({ editing }: { editing?: string }) {
       if (step === 'dietary') setPreference('Any');
       if (step === 'goals') setGoals([]);
       if (step === 'targets') { setCalories(''); setProtein(''); }
-      if (step === 'pantry') { setPantry(data.pantry); setFood(''); }
-      if (step === 'budget') setBudget(String(data.household.budgetMinor / 100));
+      if (step === 'pantry') { setPantry(returning ? data.pantry : []); setFood(''); }
+      if (step === 'budget') setBudget(returning ? String(data.household.budgetMinor / 100) : '');
       if (step === 'portions') { setSize(data.household.size); setPortion(data.household.portionSize ?? 'Standard'); }
     }
     if (step === 'targets') { back(); return; }
@@ -204,7 +206,7 @@ export function OnboardingScreen({ editing }: { editing?: string }) {
     </Stack> : null}
     {step === 'account' ? <Stack gap={space.md}><Field label="Email address" value={accountEmail} onChangeText={setAccountEmail} autoCapitalize="none" keyboardType="email-address" autoComplete="email" /><Field label="Password" value={password} onChangeText={setPassword} secureTextEntry autoComplete="new-password" /></Stack> : null}
     {step === 'budget' ? <Stack gap={space.sm}>{[[50, 'Keep grocery costs low'], [75, 'A little more flexibility'], [100, 'More room for your household']].map(([value, help]) => <ChoiceCard key={value} title={`$${value} / week`} description={String(help)} selected={Number(budget) === value} onPress={() => setBudget(String(value))} />)}<Field label="Or enter a weekly amount ($)" value={budget} onChangeText={setBudget} keyboardType="decimal-pad" /><Text muted>Recipe prices are estimates. Your budget can be changed anytime.</Text></Stack> : null}
-    {step === 'portions' ? <Stack gap={space.lg}><Stack style={{ backgroundColor: colors.subtle, borderRadius: radius.card, padding: space.md }}><Stepper label="People per meal" value={size} onChange={setSize} /></Stack>
+    {step === 'portions' ? <Stack gap={space.lg}><Stepper label="People per meal" value={size} onChange={setSize} />
       <Stack gap={space.sm}><Text role="label">Usual portion size</Text>{([['Light', 'Smaller servings'], ['Standard', 'Regular servings'], ['Hearty', 'Larger servings']] as const).map(([value, help]) => <ChoiceCard key={value} title={value} description={help} selected={portion === value} onPress={() => setPortion(value)} />)}</Stack>
       <Stack gap={space.sm}><Stack gap={space.xxs}><Text role="label">Cooking with someone?</Text><Text muted>Send this link to a partner, roommate or family member. Once they join, you’ll share one meal plan, one pantry and one grocery list, so nobody buys the same thing twice.</Text></Stack>
         <View style={{ borderRadius: radius.control, borderWidth: token('semantic.border.default'), borderColor: colors.border, backgroundColor: colors.card, paddingHorizontal: space.md, paddingVertical: space.sm }}>
@@ -213,7 +215,7 @@ export function OnboardingScreen({ editing }: { editing?: string }) {
         <Button label={copied ? 'Link copied' : 'Copy invite link'} variant="secondary" onPress={() => void copyInvite()} />
       </Stack>
     </Stack> : null}
-    {step === 'review' ? <SettingsList><SettingsRow title="Name" value={name} onPress={() => edit('profile')} /><SettingsRow title="Diet" value={preference === 'Any' ? 'No preference' : preference} onPress={() => edit('dietary')} /><SettingsRow title="Goals" value={goals.join(', ') || 'No goals selected'} onPress={() => edit('goals')} /><SettingsRow title="Nutrition targets" value={[calories && `${calories} kcal`, protein && `${protein} g protein`].filter(Boolean).join(' · ') || 'Not set'} onPress={() => edit('targets')} /><SettingsRow title="Ingredients to avoid" value={allAvoided.join(', ') || 'None selected'} onPress={() => edit('avoid')} /><SettingsRow title="Pantry" value={`${pantry.length} ${pantry.length === 1 ? 'item' : 'items'} added`} onPress={() => edit('pantry')} /><SettingsRow title="Budget" value={money(Number(budget) * 100)} onPress={() => edit('budget')} /><SettingsRow title="Portions" value={`${size} ${size === 1 ? 'person' : 'people'} · ${portion}`} onPress={() => edit('portions')} /></SettingsList> : null}
+    {step === 'review' ? <SettingsList><SettingsRow title="Name" value={name} onPress={() => edit('profile')} /><SettingsRow title="Diet" value={preference === 'Any' ? 'No preference' : preference} onPress={() => edit('dietary')} /><SettingsRow title="Goals" value={goals.join(', ') || 'No goals selected'} onPress={() => edit('goals')} /><SettingsRow title="Nutrition targets" value={[calories && `${calories} kcal`, protein && `${protein} g protein`].filter(Boolean).join(' · ') || 'Not set'} onPress={() => edit('targets')} /><SettingsRow title="Ingredients to avoid" value={allAvoided.join(', ') || 'None selected'} onPress={() => edit('avoid')} /><SettingsRow title="Pantry" value={`${pantry.length} ${pantry.length === 1 ? 'item' : 'items'} added`} onPress={() => edit('pantry')} /><SettingsRow title="Budget" value={money(budget.trim() ? Number(budget) * 100 : data.household.budgetMinor)} onPress={() => edit('budget')} /><SettingsRow title="Portions" value={`${size} ${size === 1 ? 'person' : 'people'} · ${portion}`} onPress={() => edit('portions')} /></SettingsList> : null}
     {error || saveError ? <Text accessibilityRole="alert" style={{ color: colors.error }}>{error || saveError}</Text> : null}
   </Screen>;
 }

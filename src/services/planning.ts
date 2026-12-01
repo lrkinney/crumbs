@@ -181,3 +181,16 @@ export function weekChartBars(days: BudgetDay[], maxHeight: number) {
     return { track, spent, planned, over: day.overMinor > 0 };
   });
 }
+
+/** For each ingredient of a recipe, how many other planned recipes in the plan use it too (only those that are shared appear). */
+export function sharedIngredientCounts(data: AppData, recipeId: string): Record<string, number> {
+  const mine = findRecipe(recipeId);
+  if (!mine) return {};
+  const others = data.meals.filter(m => m.status === 'planned' && m.recipeId !== recipeId).map(m => m.recipeId);
+  const counts: Record<string, number> = {};
+  for (const id of new Set(others)) {
+    const foods = new Set(findRecipe(id)?.ingredients.map(i => i.foodId));
+    for (const ingredient of mine.ingredients) if (foods.has(ingredient.foodId)) counts[ingredient.foodId] = (counts[ingredient.foodId] ?? 0) + 1;
+  }
+  return counts;
+}

@@ -2,12 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { Animated, Platform, Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
-import { FoodImage } from '@/components/food-image';
+import { IngredientPhoto } from '@/components/food-image';
 import { Button, Dialog, Icon, Row, Screen, Stack, Text, type IconName } from '@/components/ui';
 import { findRecipe } from '@/fixtures/recipes';
 import { recipePresentation } from '@/fixtures/recipe-presentation';
 import { useApp } from '@/state/app-state';
-import { money } from '@/services/planning';
+import { money, sharedIngredientCounts } from '@/services/planning';
 import { AddToPlan } from '@/features/planning/add-to-plan';
 import { colors, radius, shadow, space, token } from '@/theme';
 import { layout } from '@/theme/layout';
@@ -59,6 +59,7 @@ export function SheetDetailScreen() {
   if (!recipe) return <Screen title="Recipe unavailable" back={() => router.back()}><Button label="Browse recipes" onPress={() => router.replace('/recipes')} /></Screen>;
   const p = recipePresentation[recipe.id];
   const title = p?.title ?? recipe.title;
+  const shared = sharedIngredientCounts(data, recipe.id);
   const g = (v: number | null | undefined) => v == null ? '—' : `${v}g`;
   const facts: { icon: IconName; value: string; label: string }[] = [
     { icon: 'whisk', value: p?.prep != null ? `${p.prep} mins` : '—', label: 'Prep Time' },
@@ -89,7 +90,7 @@ export function SheetDetailScreen() {
                 onPress={() => router.push({ pathname: '/recipes/ingredients', params: { id: recipe.id, servings } })}>
                 <Stack gap={space.sm}><Row style={{ justifyContent: 'space-between' }}><Text role="body-strong">Ingredients</Text><Text role="caption" muted>Show all</Text></Row>
                   <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.xs }}>
-                    {recipe.ingredients.map(i => <Stack key={i.foodId} gap={space.xs} style={{ width: layout.ingredientItem }}><FoodImage foodId={i.foodId} /><Text role="caption" muted numberOfLines={1}>{i.label}</Text></Stack>)}
+                    {recipe.ingredients.map(i => <Stack key={i.foodId} gap={space.xs} style={{ width: layout.ingredientItem }}><IngredientPhoto foodId={i.foodId} overlap={shared[i.foodId]} /><Text role="caption" muted numberOfLines={1}>{i.label}</Text></Stack>)}
                   </ScrollView>
                 </Stack>
               </Pressable>

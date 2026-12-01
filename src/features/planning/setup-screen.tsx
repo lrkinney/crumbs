@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { router } from 'expo-router';
 import { Button, Dialog, Field, Stack, Stepper, Text } from '@/components/ui';
-import { AppScreen, InfoCard, SettingsRow } from '@/components/app-screen';
+import { AppScreen, SettingsRow } from '@/components/app-screen';
 import { useApp } from '@/state/app-state';
 import { localDate, money, nextDays } from '@/services/planning';
 import { colors, space, token } from '@/theme';
@@ -20,7 +20,6 @@ export function PlanSetupScreen() {
       <Text role="small">HOUSEHOLD</Text><SettingsRow title={`${data.household.size} people · standard portions`} onPress={() => setPanel('household')} />
       <Text role="small">MEALS TO PLAN</Text><SettingsRow title={`${data.household.mealTarget ?? 7} dinners · save leftovers for lunch`} onPress={() => setPanel('meals')} />
       <Text role="small">WEEKLY GROCERY BUDGET</Text><SettingsRow title={`Optional · ${money(data.household.budgetMinor)} estimate`} onPress={() => setPanel('budget')} />
-      <InfoCard title="Your household comes first" description="Your household preferences shape the plan." />
     </Stack>
     <Dialog visible={panel !== null} title={panel === 'week' ? 'Choose your week' : panel === 'household' ? 'Household portions' : panel === 'meals' ? 'Meals to plan' : 'Weekly budget'} onClose={() => setPanel(null)}>
       {panel === 'week' ? [0, 7].map(offset => { const date = nextDays(8)[offset]; return <Button key={offset} label={`Start ${date.label}`} variant="secondary" disabled={busy} onPress={async () => { if (await change(d => ({ ...d, planStart: date.value }))) setPanel(null); }} />; }) : null}

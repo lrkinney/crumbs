@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { FoodImage } from '@/components/food-image';
+import { IngredientPhoto } from '@/components/food-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Button, Dialog, Icon, IconButton, Row, Screen, Stack, Text, type IconName } from '@/components/ui';
 import { findRecipe } from '@/fixtures/recipes';
 import { recipePresentation } from '@/fixtures/recipe-presentation';
 import type { Recipe } from '@/models/domain';
 import { useApp } from '@/state/app-state';
-import { householdPortionFactor, localDate, money, recipeCostMinor, weekBudgetStatus } from '@/services/planning';
+import { householdPortionFactor, localDate, money, recipeCostMinor, sharedIngredientCounts, weekBudgetStatus } from '@/services/planning';
 import { BudgetImpact } from '@/components/budget-dock';
 import { RecipeImage } from './recipe-card';
 import { AddToPlan } from '@/features/planning/add-to-plan';
@@ -42,6 +42,7 @@ export function DetailScreen() {
   if (!recipe) return <Screen title="Recipe unavailable" back={() => router.back()}><Button label="Browse recipes" onPress={() => router.replace('/recipes')} /></Screen>;
   const p = recipePresentation[recipe.id];
   const title = p?.title ?? recipe.title;
+  const shared = sharedIngredientCounts(data, recipe.id);
   const facts: { icon: IconName; value: string; label: string }[] = [
     { icon: 'whisk', value: p?.prep != null ? `${p.prep} mins` : '—', label: 'Prep Time' },
     { icon: 'chef', value: p?.cook != null ? `${p.cook} mins` : `${recipe.minutes} mins`, label: 'Cook Time' },
@@ -62,7 +63,7 @@ export function DetailScreen() {
       onPress={() => router.push({ pathname: '/recipes/ingredients', params: { id: recipe.id, servings } })}>
       <Stack gap={space.sm}><Row style={{ justifyContent: 'space-between' }}><Text role="body-strong">Ingredients</Text><Text role="caption" muted>Show all</Text></Row>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.xs }}>
-        {recipe.ingredients.map(i => [i.foodId, i.label]).map(([foodId, label]) => <Stack key={foodId} gap={space.xs} style={{ width: layout.ingredientItem }}><FoodImage foodId={foodId} /><Text role="caption" muted numberOfLines={1}>{label}</Text></Stack>)}
+        {recipe.ingredients.map(i => [i.foodId, i.label]).map(([foodId, label]) => <Stack key={foodId} gap={space.xs} style={{ width: layout.ingredientItem }}><IngredientPhoto foodId={foodId} overlap={shared[foodId]} /><Text role="caption" muted numberOfLines={1}>{label}</Text></Stack>)}
       </ScrollView>
       </Stack>
     </Pressable>
@@ -83,12 +84,13 @@ export function IngredientsScreen() {
   const [added, setAdded] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   if (!recipe) return <Screen title="Recipe unavailable"><Button label="Browse recipes" onPress={() => router.replace('/recipes')} /></Screen>;
+  const shared = sharedIngredientCounts(data, recipe.id);
   const categories = [...new Set(recipe.ingredients.map(i => i.aisle))];
   const portionFactor = Number(factor) || householdPortionFactor(data.household);
   return <Screen contentStyle={{ paddingTop: layout.recipeScreenTop }} back={() => router.back()} title="Ingredients" largeTitle footer={<RecipeActionBar recipe={recipe} servings={servings} setServings={setServings} onSaved={() => setAdded(true)} />}>
     <Text muted>Tap on any ingredient to learn about its purpose in the dish.</Text>
     {categories.map(category => <Stack key={category}><Text role="body-strong">{category}</Text>{recipe.ingredients.filter(i => i.aisle === category).map(item => <Pressable key={item.foodId} accessibilityRole="button" onPress={() => setSelected(item.foodId)}><Row style={{ gap: space.md }}>
-      <FoodImage foodId={item.foodId} /><Stack gap={0} style={{ flex: 1 }}><Text role="body-strong">{item.label}</Text>{item.preparation ? <Text role="caption">{item.preparation}</Text> : null}</Stack><Text muted style={item.preparation ? { alignSelf: 'flex-start' } : undefined}>{ingredientQuantity({ ...item, amount: item.amount * servings * portionFactor / recipe.baseServings })}</Text>
+      <IngredientPhoto foodId={item.foodId} overlap={shared[item.foodId]} /><Stack gap={0} style={{ flex: 1 }}><Text role="body-strong">{item.label}</Text>{item.preparation ? <Text role="caption">{item.preparation}</Text> : null}</Stack><Text muted style={item.preparation ? { alignSelf: 'flex-start' } : undefined}>{ingredientQuantity({ ...item, amount: item.amount * servings * portionFactor / recipe.baseServings })}</Text>
     </Row></Pressable>)}</Stack>)}
     {added ? <AddToPlan recipe={recipe} servings={servings} onClose={() => setAdded(false)} /> : null}
     <Dialog visible={selected !== null} title={recipe.ingredients.find(i => i.foodId === selected)?.label ?? 'Ingredient'} onClose={() => setSelected(null)}><Text>Quantities adjust with your serving count. Changes to your pantry are reflected when your shopping list is built.</Text><Button label="Back to ingredients" onPress={() => setSelected(null)} /></Dialog>

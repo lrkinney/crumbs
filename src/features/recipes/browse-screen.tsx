@@ -48,7 +48,7 @@ export function BrowseScreen() {
         <Text role="caption" style={styles.overlapKeyText}>Number of overlapping ingredients</Text>
       </View>
     </Stack>
-    <Row><Chip label="Fits my budget" selected={fitsOnly} onPress={() => setFitsOnly(v => !v)} /></Row>
+    {fitsOnly ? <Row><Chip label="Fits my budget" selected onPress={() => setFiltersVisible(true)} /><Button label="Clear" compact variant="ghost" onPress={() => setFitsOnly(false)} /></Row> : null}
     {filter !== 'All' ? <Row><Chip label={filter} selected onPress={() => setFiltersVisible(true)} /><Button label="Clear" compact variant="ghost" onPress={() => setFilter('All')} /></Row> : null}
     {maxMinutes < 60 ? <Row><Chip label={minuteDescription(maxMinutes)} selected onPress={() => setFiltersVisible(true)} /><Button label="Clear time" compact variant="ghost" onPress={() => setMaxMinutes(60)} /></Row> : null}
     <RecipeGrid recipes={results} plannedIds={data.meals.filter(m => m.status === 'planned').map(m => m.recipeId)} overlapFor={r => r.ingredients.filter(i => shared.has(i.foodId)).length} addsFor={r => ({ addMinor: addFor(r), leftMinor: status.leftMinor, servings: data.household.size })} />
@@ -56,6 +56,7 @@ export function BrowseScreen() {
     <Dialog visible={filtersVisible} title="Find your kind of food" onClose={() => setFiltersVisible(false)}>
       <Stack gap={space.xs}><Text role="label">Total time</Text><TimeSlider value={maxMinutes} onChange={setMaxMinutes} /></Stack>
       <Stack>{['All', 'Quick', 'Vegetarian', 'Vegan', 'Pescatarian', 'Saved'].map(value => <Chip key={value} label={value} selected={value === filter} onPress={() => setFilter(value)} />)}</Stack>
+      <Stack gap={space.xs}><Text role="body-strong">Budget</Text><Chip label="Fits my budget" selected={fitsOnly} onPress={() => setFitsOnly(v => !v)} /></Stack>
       <Stack><Text role="body-strong">Sort recipes</Text>{['Recommended', 'Quickest first'].map(value => <Chip key={value} label={value} selected={value === sort} onPress={() => setSort(value)} />)}</Stack>
       <Button label="Show recipes" onPress={() => setFiltersVisible(false)} />
     </Dialog>
