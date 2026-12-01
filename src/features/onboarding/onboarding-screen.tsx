@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react';
 import { BackHandler, View } from 'react-native';
 import { router } from 'expo-router';
-import { Button, Chip, Field, IconButton, Row, Screen, Stack, Stepper, Text } from '@/components/ui';
+import { Button, Field, IconButton, Row, Screen, Stack, Stepper, Text } from '@/components/ui';
 import { ChoiceCard } from '@/components/choice-card';
 import { InfoCard, SettingsRow } from '@/components/app-screen';
 import { PlateOrbit } from '@/components/plate-orbit';
 import { photoPlates } from '@/features/recipes/recipe-card';
 import { ingredientCatalog } from '@/fixtures/recipes';
 import { useApp } from '@/state/app-state';
-import type { Household } from '@/models/domain';
+import type { Household, PantryItem } from '@/models/domain';
+import { QuantityInput } from '@/components/quantity-input';
+import { PantryQuantity, PantryRow } from '@/features/onboarding/pantry-row';
 import { money } from '@/services/planning';
 import { avoidanceGroups, commitOnboarding, nextOnboardingStep, nutritionGoals, onboardingProgress, pantryStarters, type OnboardingStep } from '@/services/onboarding';
 import { ingredientQuantity, inputUnits, toStoredQuantity, type InputUnit } from '@/services/quantities';
@@ -57,6 +59,7 @@ export function OnboardingScreen({ editing }: { editing?: string }) {
   const [food, setFood] = useState('');
   const [amount, setAmount] = useState('1');
   const [unit, setUnit] = useState<InputUnit>('each');
+  const [shownUnit, setShownUnit] = useState<Record<string, InputUnit>>({});
   const [accountEmail, setAccountEmail] = useState(data.household.accountEmailDraft ?? '');
   const [accountDraft, setAccountDraft] = useState(data.household.accountEmailDraft);
   const [invitationDraft, setInvitationDraft] = useState(data.household.invitationEmailDraft);
@@ -86,7 +89,7 @@ export function OnboardingScreen({ editing }: { editing?: string }) {
     if ((step === 'avoid' || step === 'review') && allAvoided.some(s => s.length > 100)) return 'Keep each ingredient name under 100 characters.';
     if (step === 'account' && accountEmail && !emailValid(accountEmail.trim())) return 'Enter a valid email address, or leave it blank to preview.';
     if (step === 'invite' && !emailValid(inviteEmail.trim())) return 'Enter a valid email address for your invitation draft.';
-    if (step === 'pantry' && food.trim()) return 'Tap Add food to save this item, or clear the food field to continue.';
+    if (step === 'pantry' && food.trim()) return 'Tap Add to save this food, or clear the food field to continue.';
     return '';
   }
   async function save(complete: boolean) {
@@ -134,6 +137,11 @@ export function OnboardingScreen({ editing }: { editing?: string }) {
     setPantry(items => existing ? items.map(i => i.id === existing.id ? { ...i, amount: i.amount + measured.amount } : i) : [...items, { id: `onboarding-${Date.now()}`, foodId, label: food.trim(), ...measured, aisle: known?.aisle ?? 'Other', storage: 'cupboard' }]);
     setFood(''); setAmount('1'); setError('');
   }
+  /** Change an item's amount (and the unit it's shown in) from its quantity control. */
+  function changeQuantity(item: PantryItem, value: number, next: InputUnit) {
+    setShownUnit(units => ({ ...units, [item.id]: next }));
+    setPantry(items => items.map(p => p.id === item.id ? { ...p, ...toStoredQuantity(value, next) } : p));
+  }
   const footerStyle = { paddingTop: 0, paddingBottom: space.lg, gap: 0 };
   const ghostStyle = { minHeight: token('foundation.space.48') - space.xxs };
   if (step === 'welcome') return <Screen contentStyle={{ paddingTop: token('foundation.space.40') }} footerContentStyle={footerStyle}
@@ -164,16 +172,27 @@ export function OnboardingScreen({ editing }: { editing?: string }) {
     ] as const).map(([value, title, help]) => <ChoiceCard key={value} title={title} description={help} selected={preference === value} onPress={() => setPreference(value)} />)}</Stack> : null}
     {step === 'goals' ? <Stack gap={space.sm}>{nutritionGoals.map(([title, description]) => <ChoiceCard key={title} multiple title={title} description={description} selected={goals.includes(title)} onPress={() => setGoals(items => toggle(items, title))} />)}<Button label="Set optional nutrition targets" variant="ghost" onPress={() => go('targets')} />{calories || protein ? <Text muted>{[calories && `${calories} kcal`, protein && `${protein} g protein`].filter(Boolean).join(' · ')} per day</Text> : null}</Stack> : null}
     {step === 'targets' ? <Stack><Field label="Daily calories (kcal)" value={calories} onChangeText={setCalories} keyboardType="decimal-pad" /><Field label="Daily protein (g)" value={protein} onChangeText={setProtein} keyboardType="decimal-pad" /><Text muted>You can browse recipes without setting targets.</Text></Stack> : null}
-    {step === 'pantry' ? <Stack gap={space.sm}>{pantryStarters.map(item => {
-      const selected = pantry.find(p => p.foodId === item.foodId);
-      return <ChoiceCard key={item.foodId} multiple title={item.foodId === 'chicken' ? 'Chicken' : item.label} description={selected ? `${ingredientQuantity(selected, 'pantry')} · ${selected.storage}` : `${ingredientQuantity(item, 'pantry')} · ${item.storage}`} selected={!!selected} onPress={() => setPantry(items => selected ? items.filter(p => p.foodId !== item.foodId) : [...items, { ...item }])} />;
-    })}{pantry.filter(item => !pantryStarters.some(p => p.foodId === item.foodId)).map(item => <ChoiceCard key={item.id} multiple title={item.label} description={ingredientQuantity(item, 'pantry')} selected onPress={() => setPantry(items => items.filter(p => p.id !== item.id))} />)}
-      <FoodAutocompleteField label="Add another food" value={food} onChangeText={value => { setFood(value); const known = pantrySuggestions.find(i => i.label.toLowerCase() === value.trim().toLowerCase()); setUnit(known ? inputUnits(known)[0] : 'each'); }} suggestions={pantrySuggestions} onSelect={item => {
-        setFood(item.label);
-        const known = pantrySuggestions.find(i => i.foodId === item.foodId);
-        if (known) setUnit(inputUnits(known)[0]);
-      }} placeholder="Type any food or ingredient" /><Field label="Amount" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" />
-      <Row style={{ flexWrap: 'wrap' }}>{inputUnits(ingredientCatalog.find(i => [i.label.toLowerCase(), i.foodId].includes(food.trim().toLowerCase()))).map(value => <Chip key={value} label={value} selected={unit === value} onPress={() => setUnit(value)} />)}</Row><Text role="small" muted>New foods are added to your cupboard. You can change storage in Pantry.</Text><Button label="Add food" onPress={addFood} />
+    {step === 'pantry' ? <Stack gap={space.md}>
+      <Stack gap={space.sm}>
+        {pantryStarters.map(item => {
+          const selected = pantry.find(p => p.foodId === item.foodId);
+          return <PantryRow key={item.foodId} title={item.foodId === 'chicken' ? 'Chicken' : item.label} detail={selected ? selected.storage : `${ingredientQuantity(item, 'pantry')} · ${item.storage}`} selected={!!selected}
+            onToggle={() => setPantry(items => selected ? items.filter(p => p.foodId !== item.foodId) : [...items, { ...item }])}
+            quantity={selected ? <PantryQuantity item={selected} unit={shownUnit[selected.id]} onChange={changeQuantity} /> : undefined} />;
+        })}
+        {pantry.filter(item => !pantryStarters.some(p => p.foodId === item.foodId)).map(item => <PantryRow key={item.id} title={item.label} detail={item.storage} selected
+          onToggle={() => setPantry(items => items.filter(p => p.id !== item.id))} quantity={<PantryQuantity item={item} unit={shownUnit[item.id]} onChange={changeQuantity} />} />)}
+      </Stack>
+      <Stack gap={space.sm} style={{ backgroundColor: colors.subtle, borderRadius: radius.card, padding: space.md }}>
+        <FoodAutocompleteField label="Add another food" value={food} onChangeText={value => { setFood(value); const known = pantrySuggestions.find(i => i.label.toLowerCase() === value.trim().toLowerCase()); setUnit(known ? inputUnits(known)[0] : 'each'); }} suggestions={pantrySuggestions} onSelect={item => {
+          setFood(item.label);
+          const known = pantrySuggestions.find(i => i.foodId === item.foodId);
+          if (known) setUnit(inputUnits(known)[0]);
+        }} placeholder="Type any food or ingredient" />
+        <QuantityInput label="Amount" value={Number(amount) > 0 ? Number(amount) : 1} unit={unit} units={inputUnits(ingredientCatalog.find(i => [i.label.toLowerCase(), i.foodId].includes(food.trim().toLowerCase())))} onChange={(value, next) => { setAmount(String(value)); setUnit(next); }} />
+        <Button label="Add food" onPress={addFood} disabled={!food.trim()} />
+        <Text role="small" muted>New foods go in your cupboard. You can change where they’re stored in Pantry.</Text>
+      </Stack>
     </Stack> : null}
     {step === 'budget' ? <Stack gap={space.sm}>{[[50, 'Keep grocery costs low'], [75, 'A little more flexibility'], [100, 'More room for your household']].map(([value, help]) => <ChoiceCard key={value} title={`$${value} / week`} description={String(help)} selected={Number(budget) === value} onPress={() => setBudget(String(value))} />)}<Field label="Or enter a weekly amount ($)" value={budget} onChangeText={setBudget} keyboardType="decimal-pad" /><Text muted>Recipe prices are estimates. Your budget can be changed anytime.</Text></Stack> : null}
     {step === 'portions' ? <Stack gap={space.md}><Stack style={{ backgroundColor: colors.subtle, borderRadius: radius.card, padding: space.md }}><Stepper label="People per meal" value={size} onChange={setSize} /></Stack>

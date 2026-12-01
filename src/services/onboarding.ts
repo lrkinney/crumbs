@@ -9,10 +9,10 @@ export const avoidanceGroups = [
 ] as const;
 export const nutritionGoals = [['Balanced meals', 'A mix of foods through the week'], ['Higher protein', 'Prioritize protein in your meals'], ['More vegetables', 'Make room for more plant foods'], ['More variety', 'Explore different foods and cuisines']] as const;
 export const pantryStarters: PantryItem[] = [
-  { id: 'onboarding-rice', foodId: 'rice', label: 'Rice', amount: 100, unit: 'g', aisle: 'Cupboard', storage: 'cupboard' },
+  { id: 'onboarding-rice', foodId: 'rice', label: 'Rice', amount: 454, unit: 'g', aisle: 'Cupboard', storage: 'cupboard' },
   { id: 'onboarding-eggs', foodId: 'eggs', label: 'Eggs', amount: 6, unit: 'each', aisle: 'Protein', storage: 'fridge' },
-  { id: 'onboarding-chicken', foodId: 'chicken', label: 'Chicken breast', amount: 300, unit: 'g', aisle: 'Protein', storage: 'fridge' },
-  { id: 'onboarding-spinach', foodId: 'spinach', label: 'Spinach', amount: 100, unit: 'g', aisle: 'Produce', storage: 'fridge' },
+  { id: 'onboarding-chicken', foodId: 'chicken', label: 'Chicken breast', amount: 340, unit: 'g', aisle: 'Protein', storage: 'fridge' },
+  { id: 'onboarding-spinach', foodId: 'spinach', label: 'Spinach', amount: 142, unit: 'g', aisle: 'Produce', storage: 'fridge' },
 ];
 export interface OnboardingDraft {
   household: Household;
