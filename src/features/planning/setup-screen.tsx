@@ -23,8 +23,8 @@ export function PlanSetupScreen() {
     </Stack>
     <Dialog visible={panel !== null} title={panel === 'week' ? 'Choose your week' : panel === 'household' ? 'Household portions' : panel === 'meals' ? 'Meals to plan' : 'Weekly budget'} onClose={() => setPanel(null)}>
       {panel === 'week' ? [0, 7].map(offset => { const date = nextDays(8)[offset]; return <Button key={offset} label={`Start ${date.label}`} variant="secondary" disabled={busy} onPress={async () => { if (await change(d => ({ ...d, planStart: date.value }))) setPanel(null); }} />; }) : null}
-      {panel === 'household' ? <Stepper label="People" value={data.household.size} disabled={busy} onChange={size => void change(d => ({ ...d, household: { ...d.household, size } }))} /> : null}
-      {panel === 'meals' ? <Stepper label="Dinners" value={data.household.mealTarget ?? 7} max={7} disabled={busy} onChange={mealTarget => void change(d => ({ ...d, household: { ...d.household, mealTarget } }))} /> : null}
+      {panel === 'household' ? <Stepper bare label="People" value={data.household.size} disabled={busy} onChange={size => void change(d => ({ ...d, household: { ...d.household, size } }))} /> : null}
+      {panel === 'meals' ? <Stepper bare label="Dinners" value={data.household.mealTarget ?? 7} max={7} disabled={busy} onChange={mealTarget => void change(d => ({ ...d, household: { ...d.household, mealTarget } }))} /> : null}
       {panel === 'budget' ? <><Field label="Weekly amount ($)" value={budget} onChangeText={setBudget} keyboardType="decimal-pad" error={invalid} /><Button label="Save budget" busy={busy} onPress={async () => {
         const amount = Number(budget); if (!Number.isFinite(amount) || amount < .01 || amount > 10000) { setInvalid('Enter an amount from $0.01 to $10,000.'); return; }
         if (await change(d => ({ ...d, household: { ...d.household, budgetMinor: Math.round(amount * 100) } }))) setPanel(null);

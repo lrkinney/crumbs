@@ -88,7 +88,7 @@ export function IngredientsScreen() {
   const categories = [...new Set(recipe.ingredients.map(i => i.aisle))];
   const portionFactor = Number(factor) || householdPortionFactor(data.household);
   return <Screen contentStyle={{ paddingTop: layout.recipeScreenTop }} back={() => router.back()} title="Ingredients" largeTitle footer={<RecipeActionBar recipe={recipe} servings={servings} setServings={setServings} onSaved={() => setAdded(true)} />}>
-    <Text muted>Tap on any ingredient to learn about its purpose in the dish.</Text>
+    <Text muted>Tap any ingredient to see what it does in the dish, or to swap it for something you’d rather use.</Text>
     {categories.map(category => <Stack key={category}><Text role="body-strong">{category}</Text>{recipe.ingredients.filter(i => i.aisle === category).map(item => <Pressable key={item.foodId} accessibilityRole="button" onPress={() => setSelected(item.foodId)}><Row style={{ gap: space.md }}>
       <IngredientPhoto foodId={item.foodId} overlap={shared[item.foodId]} /><Stack gap={0} style={{ flex: 1 }}><Text role="body-strong">{item.label}</Text>{item.preparation ? <Text role="caption">{item.preparation}</Text> : null}</Stack><Text muted style={item.preparation ? { alignSelf: 'flex-start' } : undefined}>{ingredientQuantity({ ...item, amount: item.amount * servings * portionFactor / recipe.baseServings })}</Text>
     </Row></Pressable>)}</Stack>)}
