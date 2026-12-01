@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { PanResponder, Platform, Pressable, ScrollView, TextInput, View, type ViewInstance, type ViewStyle } from 'react-native';
+import { PanResponder, Platform, Pressable, ScrollView, View, type ViewInstance, type ViewStyle } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, { Easing, cancelAnimation, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
@@ -8,16 +8,18 @@ import { FoodImage } from '@/components/food-image';
 import { stepPhotos } from '@/features/cook/step-photos.generated';
 import { Celebration } from '@/features/cook/celebration';
 import { StepVisual, Tag, layoutOf, stepTags } from '@/features/cook/step-visual';
-import { Button, Dialog, Icon, IconButton, Row, Stack, Text } from '@/components/ui';
+import { Button, Icon, IconButton, Row, Stack, Text } from '@/components/ui';
 import { budgetColors } from '@/components/ui/budget-breakdown';
 import { warningText } from '@/components/budget-dock';
 import type { CookStep } from '@/fixtures/cook-guides';
 import { findRecipe } from '@/fixtures/recipes';
 import { recipePresentation } from '@/fixtures/recipe-presentation';
-import { swaps } from '@/fixtures/swaps';
+import { ingredientRole } from '@/fixtures/ingredient-roles';
+import { swapSuggestions } from '@/services/swap-suggestions';
+import { IngredientPopup } from '@/components/ingredient-popup';
 import type { Meal, Recipe, Unit } from '@/models/domain';
 import { useApp } from '@/state/app-state';
-import { finishMeal, guideFor, isPrepped, missingFor, stepText, stepUses, swapIngredient, usedUp } from '@/services/cooking';
+import { finishMeal, guideFor, mealNeeds, isPrepped, missingFor, stepText, stepUses, swapIngredient, usedUp } from '@/services/cooking';
 import { ingredientQuantity } from '@/services/quantities';
 import { colors, radius, space, token, typography } from '@/theme';
 import { layout } from '@/theme/layout';
@@ -34,14 +36,14 @@ export function CookFlow() {
   const meal = data.meals.find(m => m.id === mealId);
   const recipe = meal ? findRecipe(meal.recipeId) : undefined;
   const [stage, setStage] = useState<'check' | 'steps' | 'celebrate' | 'finish'>(() => meal && missingFor(data, meal).length ? 'check' : 'steps');
-  const [swapFor, setSwapFor] = useState<string | null>(null);
+  const [popup, setPopup] = useState<{ foodId: string; swap: boolean } | null>(null);
   if (!meal || !recipe) return <AppScreen title="Meal unavailable"><Button label="Back to Cook" onPress={() => router.replace('/cook')} /></AppScreen>;
   if (meal.status === 'cooked') return <AppScreen title="Cooked" subtitle="Good food. Fewer crumbs."><Text muted>{recipePresentation[recipe.id]?.title ?? recipe.title} is marked as cooked.</Text><Button label="Back to Cook" onPress={() => router.replace('/cook')} /></AppScreen>;
-  const swapSheet = <SwapSheet meal={meal} recipe={recipe} foodId={swapFor} onClose={() => setSwapFor(null)} />;
-  if (stage === 'check') return <><MissingCheck meal={meal} recipe={recipe} onSwap={setSwapFor} onProceed={() => setStage('steps')} />{swapSheet}</>;
+  const swapSheet = <MealIngredientPopup meal={meal} recipe={recipe} foodId={popup?.foodId ?? null} startOpen={!!popup?.swap} onClose={() => setPopup(null)} />;
+  if (stage === 'check') return <><MissingCheck meal={meal} recipe={recipe} onSwap={foodId => setPopup({ foodId, swap: true })} onProceed={() => setStage('steps')} />{swapSheet}</>;
   if (stage === 'celebrate') return <Celebration meal={meal} recipe={recipe} onContinue={() => setStage('finish')} />;
   if (stage === 'finish') return <FinishSummary meal={meal} recipe={recipe} onBack={() => setStage('steps')} />;
-  return <><Steps meal={meal} recipe={recipe} onSwap={setSwapFor} onFinish={() => setStage('celebrate')} />{swapSheet}</>;
+  return <><Steps meal={meal} recipe={recipe} onSwap={foodId => setPopup({ foodId, swap: false })} onFinish={() => setStage('celebrate')} />{swapSheet}</>;
 }
 
 /** Before starting: which ingredients the pantry is short of, with a way back, a way on, and swaps. */
@@ -192,8 +194,6 @@ function Pager({ count, index, onChange, children }: { count: number; index: num
 function StepPage({ step, meal, recipe, prepped, authored, timers, onSwap }: { step: CookStep; meal: Meal; recipe: Recipe; prepped: boolean; authored: boolean; timers: ReturnType<typeof useTimers>; onSwap: (foodId: string) => void }) {
   const uses = stepUses(step, meal);
   const t = timers.timers[step.id], left = timers.left(step.id);
-  const [detail, setDetail] = useState<string | null>(null);
-  const open = uses.find(u => u.foodId === detail);
   return <ScrollView contentContainerStyle={{ width: '100%', maxWidth: layout.canvasWidth, alignSelf: 'center', padding: space.gutter, paddingBottom: space.xxl, gap: space.lg }}>
     <StepVisual step={step} ids={uses.map(u => u.trackId ?? u.foodId)} photo={stepPhotos[`${recipe.id}/${step.id}`]} />
     {prepped ? <Row style={{ gap: space.xs }}><Icon name="check" size={18} color={colors.brand} /><Text role="label" style={{ color: colors.brand }}>Done on prep day</Text></Row> : null}
@@ -211,7 +211,7 @@ function StepPage({ step, meal, recipe, prepped, authored, timers, onSwap }: { s
     </Row> : null}
     {uses.length ? <Stack gap={space.sm}>
       <Text role="body-strong">You’ll need</Text>
-      <Row style={{ gap: space.sm, flexWrap: 'wrap' }}>{uses.map(u => <Pressable key={u.foodId} accessibilityRole="button" accessibilityLabel={`${u.label}, ${qty(u)}. Details`} onPress={() => setDetail(u.foodId)}
+      <Row style={{ gap: space.sm, flexWrap: 'wrap' }}>{uses.map(u => <Pressable key={u.foodId} accessibilityRole="button" accessibilityLabel={`${u.label}, ${qty(u)}. Details`} onPress={() => onSwap(u.foodId)}
         style={({ pressed }) => ({ width: 100, alignItems: 'center', gap: space.xxs, paddingVertical: space.sm, paddingHorizontal: space.xs, borderRadius: radius.card, backgroundColor: colors.card, opacity: pressed ? 0.6 : 1 })}>
         <FoodImage foodId={u.trackId ?? u.foodId} size={64} />
         <Text role="small" numberOfLines={2} style={{ textAlign: 'center' }}>{u.label}</Text>
@@ -219,41 +219,18 @@ function StepPage({ step, meal, recipe, prepped, authored, timers, onSwap }: { s
         {u.swapped ? <View style={{ position: 'absolute', top: space.xs, right: space.xs, width: 8, height: 8, borderRadius: 4, backgroundColor: colors.brand }} /> : null}
       </Pressable>)}</Row>
     </Stack> : null}
-    <Dialog visible={!!open} title={open?.label ?? ''} onClose={() => setDetail(null)}>
-      {open ? <Stack gap={space.md} style={{ alignItems: 'center' }}>
-        <FoodImage foodId={open.trackId ?? open.foodId} size={120} />
-        <Text role="title">{qty(open)}</Text>
-        {open.swapped ? <Text muted>Instead of {open.original.toLowerCase()}</Text> : <Text muted>Scaled to {meal.servings} {meal.servings === 1 ? 'serving' : 'servings'}</Text>}
-      </Stack> : null}
-      <Button label="Swap this ingredient" variant="ghost" onPress={() => { const id = detail!; setDetail(null); onSwap(id); }} />
-    </Dialog>
   </ScrollView>;
 }
 
-/** Swap an ingredient for this meal only: a curated list, or something typed in. */
-function SwapSheet({ meal, recipe, foodId, onClose }: { meal: Meal; recipe: Recipe; foodId: string | null; onClose: () => void }) {
+/** An ingredient's pop-up for this meal: what it is and does, and a Swap dropdown (this meal only). */
+function MealIngredientPopup({ meal, recipe, foodId, startOpen, onClose }: { meal: Meal; recipe: Recipe; foodId: string | null; startOpen: boolean; onClose: () => void }) {
   const { change, busy } = useApp();
-  const [other, setOther] = useState('');
-  useEffect(() => setOther(''), [foodId]);
   if (!foodId) return null;
-  const original = recipe.ingredients.find(i => i.foodId === foodId)?.label ?? foodId;
-  const current = meal.swaps?.[foodId];
-  const apply = (swap: { label: string; foodId?: string } | null) => void change(d => swapIngredient(d, meal.id, foodId, swap)).then(ok => { if (ok) onClose(); });
-  return <Dialog visible title={`Swap ${original.toLowerCase()}`} onClose={onClose}>
-    <Text muted>Just for this meal. {current ? `You’re using ${current.label.toLowerCase()} now.` : ''}</Text>
-    <Stack gap={0}>{(swaps[foodId] ?? []).map(option => <Pressable key={option.label} accessibilityRole="button" disabled={busy} onPress={() => apply(option)}
-      style={({ pressed }) => ({ paddingVertical: space.sm, borderBottomWidth: token('semantic.border.default'), borderBottomColor: colors.border, opacity: pressed ? 0.6 : 1 })}>
-      <Row style={{ justifyContent: 'space-between' }}><Text role="body-strong">{option.label}</Text>{current?.label === option.label ? <Icon name="check" size={18} color={colors.brand} /> : null}</Row>
-      {option.note ? <Text role="small" muted>{option.note}</Text> : null}
-    </Pressable>)}</Stack>
-    <Stack gap={space.xs}>
-      <Text role="body-strong">Something else</Text>
-      <TextInput value={other} onChangeText={setOther} placeholder={`What are you using instead of ${original.toLowerCase()}?`} placeholderTextColor={colors.muted} maxLength={60}
-        style={{ ...typography.body, color: colors.ink, backgroundColor: colors.card, borderRadius: radius.control, borderWidth: 1, borderColor: colors.border, paddingHorizontal: space.md, minHeight: layout.fieldHeight }} />
-      <Button label="Use this instead" disabled={!other.trim() || busy} onPress={() => apply({ label: other.trim() })} />
-    </Stack>
-    {current ? <Button label={`Use ${original.toLowerCase()} after all`} variant="ghost" disabled={busy} onPress={() => apply(null)} /> : null}
-  </Dialog>;
+  const need = mealNeeds(meal).find(n => n.foodId === foodId);
+  const ingredient = recipe.ingredients.find(i => i.foodId === foodId);
+  if (!need || !ingredient) return null;
+  return <IngredientPopup visible onClose={onClose} name={need.label} original={ingredient.label} photoId={need.trackId ?? foodId} amount={qty(need)} purpose={ingredientRole(foodId, ingredient.aisle)}
+    options={swapSuggestions(foodId)} current={meal.swaps?.[foodId]} busy={busy} startOpen={startOpen} onSwap={swap => void change(d => swapIngredient(d, meal.id, foodId, swap))} />;
 }
 
 /** After the last step: what comes out of the pantry. Each line can be all of it, half, or none. */

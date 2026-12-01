@@ -15,6 +15,7 @@ import type { Meal } from '@/models/domain';
 import { useApp } from '@/state/app-state';
 import { localDate, money, weekBudgetDays } from '@/services/planning';
 import { prepDateFor, prepTasks } from '@/services/cooking';
+import { salesActive } from '@/services/sales';
 import { colors, space, token } from '@/theme';
 
 const weekday = new Intl.DateTimeFormat('en-US', { weekday: 'long' });
@@ -79,6 +80,7 @@ export function HomeScreen() {
       {prepPrompt ? <QuietRow title={prepPrompt.title} description={prepPrompt.description} onPress={() => router.push('/prep')} /> : null}
       {planned.length ? <QuietRow title="Your week is ready" description="Review meals and your grocery list" onPress={() => router.navigate('/plan')} /> : null}
       <QuietRow title="Use it while it’s fresh" description={`${data.pantry[0]?.label ?? 'Your pantry'} · check what you have`} onPress={() => router.navigate('/pantry')} />
+      <QuietRow title="Weekly sales" description={salesActive(data.sales, today) ? `${data.sales!.store} · ${data.sales!.items.length} on sale through ${new Date(`${data.sales!.validThrough}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short' })}` : 'Add this week’s store flyer'} onPress={() => router.push('/sales')} />
       <QuietRow title="Your kitchen" description={`${data.household.size} ${data.household.size === 1 ? 'person' : 'people'} · ${money(budget)} a week`} onPress={() => router.push('/household')} last />
     </Stack>
     <ReceiptSheet visible={receiptOpen} onClose={() => setReceiptOpen(false)} />

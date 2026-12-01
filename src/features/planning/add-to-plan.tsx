@@ -6,6 +6,7 @@ import { PlanCalendar } from './plan-calendar';
 import { useState } from 'react';
 import { router } from 'expo-router';
 import { clearDraftSwaps, useDraftSwaps } from '@/state/draft-swaps';
+import { restrictionLabel, restrictionsIn } from '@/services/restrictions';
 import { Button, Dialog, Row, Stack, Stepper, Text } from '@/components/ui';
 import type { Meal, Recipe } from '@/models/domain';
 import { useApp } from '@/state/app-state';
@@ -19,6 +20,9 @@ export function AddToPlan({ recipe, onClose, meal, servings: initialServings }: 
   const [date, setDate] = useState(meal?.date ?? '');
   const [saved, setSaved] = useState(false);
   const draftSwaps = useDraftSwaps(recipe.id);
+  // A recipe with something on the avoid list asks before it goes in the plan.
+  const hits = restrictionsIn(recipe, data.household.avoidedIngredients ?? []);
+  const flagged = hits.length > 0 && !meal;
   const [overviewOpen, setOverviewOpen] = useState(true);
   // Once the week has as many dinners as the Dinners goal, the confirmation turns into a nudge to go and shop.
   const goal = data.household.mealTarget ?? 7;
@@ -76,10 +80,12 @@ export function AddToPlan({ recipe, onClose, meal, servings: initialServings }: 
                 <Text role="small" muted>{money(recipeCostMinor(cheaper, servings, factor, data.sales, when))} · leaves {money(status.leftMinor - recipeCostMinor(cheaper, servings, factor))}</Text></Stack></Row></Stack>
         </Pressable> : null}
       </Stack> : null}
+      {flagged ? <Text role="body-strong" style={{ color: warningText }} accessibilityRole="alert">{restrictionLabel(hits)} from your avoid list: {[...new Set(hits.flatMap(h => h.ingredients))].join(', ').toLowerCase()}.</Text> : null}
       {error ? <Text accessibilityRole="alert">{error}</Text> : null}
-      {over && !meal ? <Row style={{ gap: space.md }}>
-        <Button label="Add anyway" variant="secondary" style={{ flex: 1 }} onPress={() => void submit()} busy={busy} testID="confirm-add-to-plan" />
-        <Button label="See cheaper" style={{ flex: 1 }} disabled={busy} onPress={() => { onClose(); router.replace({ pathname: '/recipes', params: { fits: '1' } }); }} />
+      {(over || flagged) && !meal ? <Row style={{ gap: space.md }}>
+        <Button label="Add anyway" variant="secondary" style={{ flex: 1 }} disabled={!date} onPress={() => void submit()} busy={busy} testID="confirm-add-to-plan" />
+        {over ? <Button label="See cheaper" style={{ flex: 1 }} disabled={busy} onPress={() => { onClose(); router.replace({ pathname: '/recipes', params: { fits: '1' } }); }} />
+          : <Button label="Find another" style={{ flex: 1 }} disabled={busy} onPress={() => { onClose(); router.replace('/recipes'); }} />}
       </Row> : <Button label={meal ? 'Save changes' : date ? `Add to ${dateLabel(date)}` : 'Choose a day to continue'} disabled={!date} onPress={() => void submit()} busy={busy} testID="confirm-add-to-plan" />}
       <Button label="Cancel" variant="ghost" onPress={onClose} disabled={busy} />
     </Stack>}

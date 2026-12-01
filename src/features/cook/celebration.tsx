@@ -11,7 +11,7 @@ import type { Meal, Recipe } from '@/models/domain';
 import { mealNeeds } from '@/services/cooking';
 import { colors, space, token } from '@/theme';
 
-const STAGE = 320, PLATE = 250, FLY = 460, GAP = 430;
+const STAGE = 320, PLATE = 250, FLY = 300, GAP = 200;
 const BURST = [colors.brand, token('semantic.color.overlap.surface'), colors.success, colors.brand, token('semantic.color.overlap.surface'), colors.success, colors.brand, token('semantic.color.overlap.surface'), colors.success, colors.brand] as const;
 
 /** The ingredient photos that will fly in: the meal's own, a few of them, with a photo each. */
@@ -32,9 +32,9 @@ export function Celebration({ meal, recipe, onContinue }: { meal: Meal; recipe: 
     void AccessibilityInfo.isReduceMotionEnabled().then(reduced => {
       if (cancelled) return;
       if (reduced) { reveal.value = 1; burst.value = 1; words.value = 1; return; }
-      reveal.value = withDelay(total, withTiming(1, { duration: 420, easing: Easing.out(Easing.cubic) }));
-      burst.value = withDelay(total, withTiming(1, { duration: 800, easing: Easing.out(Easing.quad) }));
-      words.value = withDelay(total + 350, withTiming(1, { duration: 500 }));
+      reveal.value = withDelay(total, withTiming(1, { duration: 260, easing: Easing.out(Easing.cubic) }));
+      burst.value = withDelay(total, withTiming(1, { duration: 480, easing: Easing.out(Easing.quad) }));
+      words.value = withDelay(total + 200, withTiming(1, { duration: 300 }));
     });
     return () => { cancelled = true; };
   }, [total, reveal, burst, words]);

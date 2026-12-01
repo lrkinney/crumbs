@@ -188,3 +188,21 @@ test('sales lower a recipe\'s cost only for the sale ingredients, and only until
   assert.throws(() => parseData(JSON.stringify({ ...d, sales: { ...sales, items: [{ foodId: 'chicken', label: 'x', percentOff: 120 }] } })));
   const flyer = demoFlyer('2026-12-05'); assert.ok(flyer.items.length >= 8 && flyer.items.every(i => i.label && i.percentOff > 0));
 });
+
+test('every food with a swap group gets suggestions, curated ones first, and group members are real foods', async () => {
+  const { swapSuggestions } = await import('../src/services/swap-suggestions.ts');
+  const { swapGroups } = await import('../src/fixtures/swap-groups.ts');
+  const catalog = JSON.parse(readFileSync(new URL('../data/ingredients.json', import.meta.url), 'utf8'));
+  const ids = new Set(catalog.map(i => i.foodId));
+  for (const group of swapGroups) for (const id of group) assert.ok(ids.has(id), `${id} is not a real food`);
+  assert.equal(swapSuggestions('coconut-aminos')[0].label, 'Soy sauce', 'hand-picked first');
+  assert.ok(swapSuggestions('spinach').some(o => o.label === 'Rocket'), 'group members follow');
+  assert.ok(swapSuggestions('onion').length > 0);
+  for (const group of swapGroups) for (const id of group) { const s = swapSuggestions(id); assert.ok(s.length > 0 && s.length <= 7 && !s.some(o => o.foodId === id), `${id}`); }
+});
+
+test('a group suggestion that is the same as a hand-picked one is not listed twice', async () => {
+  const { swapSuggestions } = await import('../src/services/swap-suggestions.ts');
+  const labels = swapSuggestions('chicken').map(o => o.label.toLowerCase());
+  assert.equal(labels.filter(l => l.startsWith('chicken thigh')).length, 1);
+});
