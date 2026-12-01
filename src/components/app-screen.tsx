@@ -19,8 +19,8 @@ export function AppScreen({ title, subtitle, children, back = true, largeTitle, 
   navigation?: 'index' | 'plan' | 'shop' | 'cook' | 'pantry';
 }>) {
   return <View style={{ flex: 1 }}><Screen footer={footer} footerSafeArea={footerSafeArea} contentStyle={{ gap: bodyGap }}
+    pinned={<Row style={styles.header}>{headerLeft ?? (back ? <IconButton name="back" label="Go back" onPress={() => router.canGoBack() ? router.back() : router.replace('/')} /> : <View />)}<ProfileLink /></Row>}
     header={<Stack gap={layout.headerTitleGap}>
-      <Row style={styles.header}>{headerLeft ?? (back ? <IconButton name="back" label="Go back" onPress={() => router.canGoBack() ? router.back() : router.replace('/')} /> : <View />)}<ProfileLink /></Row>
       {title ? <Stack gap={layout.subtitleGap}><Text role={titleRole ?? (largeTitle ? 'display' : 'title')} accessibilityRole="header">{title}</Text>{subtitle ? <Text muted>{subtitle}</Text> : null}</Stack> : null}
     </Stack>}>
     {children}

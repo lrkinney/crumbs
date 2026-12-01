@@ -163,20 +163,24 @@ export function SectionHeading({ title, action }: { title: string; action?: Reac
 export function EmptyState({ title, description, action }: { title: string; description: string; action?: ReactNode }) {
   return <Card><Icon name="layers" size={token('component.icon.size.xlarge')} /><Text role="card">{title}</Text><Text muted>{description}</Text>{action}</Card>;
 }
-export function Screen({ children, title, subtitle, back, headerAction, footer, scroll = true, footerSafeArea = true, contentStyle, header, footerContentStyle, largeTitle }: PropsWithChildren<{
-  title?: string; subtitle?: string; back?: () => void; headerAction?: ReactNode; footer?: ReactNode; scroll?: boolean; footerSafeArea?: boolean;
+export function Screen({ children, title, subtitle, back, headerAction, footer, scroll = true, footerSafeArea = true, contentStyle, header, pinned, footerContentStyle, largeTitle }: PropsWithChildren<{
+  title?: string; subtitle?: string; back?: () => void; headerAction?: ReactNode; footer?: ReactNode; scroll?: boolean; footerSafeArea?: boolean; pinned?: ReactNode;
   contentStyle?: StyleProp<ViewStyle>; header?: ReactNode; footerContentStyle?: StyleProp<ViewStyle>; largeTitle?: boolean;
 }>) {
   const owner = useScrollOwner();
   const scrollRef = owner.ref;
-  const content = <View style={[styles.content, contentStyle]}>
+  // The back button and any header action stay pinned at the top while the rest scrolls underneath.
+  const pinnedRow = pinned ?? (back || headerAction ? <Row style={{ justifyContent: 'space-between' }}>{back ? <IconButton name="back" label="Go back" onPress={back} /> : <View />}{headerAction}</Row> : null);
+  const content = <View style={[styles.content, pinnedRow ? { paddingTop: space.md } : null, contentStyle]}>
     {header}
-    {back || headerAction ? <Row style={{ justifyContent: 'space-between' }}>{back ? <IconButton name="back" label="Go back" onPress={back} /> : <View />}{headerAction}</Row> : null}
     {title ? <Stack gap={space.xs}><Text role={largeTitle ? 'display' : 'title'} accessibilityRole="header">{title}</Text>{subtitle ? <Text muted>{subtitle}</Text> : null}</Stack> : null}
     {children}
   </View>;
   return <KeyboardAvoidingView style={styles.safe} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
     <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
+      {pinnedRow ? <View style={{ width: '100%', alignItems: 'center', backgroundColor: colors.canvas, zIndex: 2 }}>
+        <View style={{ width: '100%', maxWidth: layout.canvasWidth, paddingHorizontal: space.gutter, paddingTop: layout.headerTop }}>{pinnedRow}</View>
+      </View> : null}
       {scroll ? <KeyboardScrollContext.Provider value={scrollRef}><FocusScrollContext.Provider value={owner.api}>
         <ScrollView ref={scrollRef} keyboardShouldPersistTaps="handled" {...owner.handlers} contentContainerStyle={[styles.scroll, { paddingBottom: space.xxl * 3 + owner.extra }]}>{content}</ScrollView>
       </FocusScrollContext.Provider></KeyboardScrollContext.Provider> : content}
