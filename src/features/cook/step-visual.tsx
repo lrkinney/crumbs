@@ -32,10 +32,8 @@ export function StepVisual({ step, ids, photo }: { step: CookStep; ids: string[]
   if (layout === 'media') return <Clip id={step.media!} />;
   if (layout === 'photo') return <View accessible={false} style={{ width: '100%', aspectRatio: 16 / 10, borderRadius: radius.card, backgroundColor: colors.subtle, overflow: 'hidden' }}>
     <Image source={photo} contentFit="cover" style={{ width: '100%', height: '100%' }} accessible={false} />
-    <View style={{ position: 'absolute', top: space.sm, left: space.sm }}><Tag>{step.action.toUpperCase()}</Tag></View>
   </View>;
   return <View accessible={false} style={{ width: '100%', aspectRatio: 16 / 10, borderRadius: radius.card, backgroundColor: colors.subtle, alignItems: 'center', justifyContent: 'center' }}>
-    <View style={{ position: 'absolute', top: space.sm, left: space.sm }}><Tag>{step.action.toUpperCase()}</Tag></View>
     <View style={{ flexDirection: 'row', gap: space.md }}>{ids.slice(0, 3).map(id => <FoodImage key={id} foodId={id} size={ids.length > 2 ? 84 : 110} />)}</View>
   </View>;
 }
