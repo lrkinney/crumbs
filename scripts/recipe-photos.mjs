@@ -97,26 +97,28 @@ function writePlateIndex() {
 const STEP_STYLE = `Realistic cookbook food photography of one cooking step, landscape, shot from about 45° above, soft natural window light from the left, shallow depth of field.
 Always the same kitchen: a light wooden cutting board, a warm off-white countertop, white ceramic bowls, a matte stainless steel pan. Warm, natural, slightly muted colours. Hands may appear (no face, no jewelry, plain short nails). No text, no logos, no packaging, no cutlery clutter.
 Each photo is a full rectangle. Between the photos leave a wide, flat, solid pure magenta (#FF00FF) gutter so they never touch.`;
-const shots = Object.entries(SHOTS);
+/** `--recipe <id>` limits to one recipe; `--size N` photos per sheet (default 4, in 2 columns). */
+const shots = Object.entries(SHOTS).filter(([k]) => !arg('--recipe') || k.startsWith(`${arg('--recipe')}/`));
+const perSheet = Number(arg('--size', 4));
 
 function stepPrompts() {
   fs.mkdirSync(docDir, { recursive: true });
-  const batches = Array.from({ length: Math.ceil(shots.length / 4) }, (_, i) => shots.slice(i * 4, i * 4 + 4));
-  const md = ['# Cook step photo prompts', '', `${shots.length} step photos for the 5 guided recipes, ${batches.length} sheets of 4 (2 × 2). "Mince the garlic" uses the video and "Heat the oven" uses a headline number, so neither is here.`, '',
+  const batches = Array.from({ length: Math.ceil(shots.length / perSheet) }, (_, i) => shots.slice(i * perSheet, i * perSheet + perSheet));
+  const md = ['# Cook step photo prompts', '', `${shots.length} step photos for ${arg('--recipe') ?? 'the 5 guided recipes'}, ${batches.length} ${batches.length === 1 ? 'sheet' : 'sheets'} of up to ${perSheet} (2 across). "Mince the garlic" uses the video and "Heat the oven" uses a headline number, so neither is here.`, '',
     '## How to use', '',
     '1. Open one Gemini chat, paste the **Style prompt** and send it. Add: "Remember this style for every image."',
     '2. Paste Batch 1. Ask for the largest size and a 4:3 shape. When you like the result, **attach that sheet to every later request** as the style reference.',
     '3. Save each as `step-batch-<number>.png`.',
-    '4. Run `node scripts/recipe-photos.mjs steps sheet step-batch-<number>.png --batch <number>`.', '',
+    `4. Run \`node scripts/recipe-photos.mjs steps sheet step-batch-<number>.png --batch <number>${arg('--recipe') ? ` --recipe ${arg('--recipe')} --size ${perSheet}` : ''}\`.`, '',
     '## Style prompt', '', '```', STEP_STYLE, '```', ''];
-  batches.forEach((b, i) => md.push(`## Batch ${i + 1}`, '', '```', `Make ONE image: 4 separate landscape photos in a 2 × 2 grid, reading left to right then top to bottom, in the same style and kitchen. Wide magenta gutters between them. No labels or text.`,
+  batches.forEach((b, i) => md.push(`## Batch ${i + 1}`, '', '```', `Make ONE image: ${b.length} separate landscape photos in a grid, 2 across and ${Math.ceil(b.length / 2)} down, reading left to right then top to bottom, in the same style and kitchen. Wide magenta gutters between them. No labels or text.`,
     ...b.map(([, d], j) => `${j + 1}. ${d}`), '```', '', `In order: ${b.map(([k]) => `\`${k}\``).join(', ')}`, ''));
-  fs.writeFileSync(path.join(docDir, 'step-prompts.md'), md.join('\n'));
-  console.log(`Wrote design-system/recipe-photos/step-prompts.md (${shots.length} photos, ${batches.length} sheets)`);
+  fs.writeFileSync(path.join(docDir, arg('--recipe') ? `step-prompts-${arg('--recipe')}.md` : 'step-prompts.md'), md.join('\n'));
+  console.log(`Wrote design-system/recipe-photos/${arg('--recipe') ? `step-prompts-${arg('--recipe')}.md` : 'step-prompts.md'} (${shots.length} photos, ${batches.length} sheets)`);
 }
 
 function stepSheet(file, batchNo) {
-  const batch = shots.slice((batchNo - 1) * 4, batchNo * 4);
+  const batch = shots.slice((batchNo - 1) * perSheet, batchNo * perSheet);
   const dir = path.join(root, 'assets/crumbs/steps');
   fs.mkdirSync(dir, { recursive: true });
   const tmp = fs.mkdtempSync(path.join(path.dirname(file), '.steps-'));
