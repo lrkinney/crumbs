@@ -17,7 +17,7 @@ export function PlanRecap() {
   const [budget, setBudget] = useState(String(data.household.budgetMinor / 100));
   const [invalid, setInvalid] = useState('');
   const toggle = (row: Exclude<Open, null>) => setOpen(current => current === row ? null : row);
-  const options = [0, 7].map(offset => nextDays(8)[offset]);
+  const options = nextDays(14);
   const start = data.planStart ?? localDate();
   const days = nextDays(7, new Date(`${start}T12:00:00`));
   const weekLabel = `${days[0].label.split(', ').slice(1).join(', ')} – ${days[6].label.split(', ').slice(1).join(', ')}`;
@@ -31,7 +31,8 @@ export function PlanRecap() {
     footer={<Button label="Browse recipes" style={{ minHeight: token('component.button.height.default') }} onPress={() => router.push('/recipes')} />}>
     <Stack gap={0}>
       <InlineRow label="Week" value={weekLabel} open={open === 'week'} onToggle={() => toggle('week')}>
-        <Row style={{ flexWrap: 'wrap' }}>{options.map(date => <Chip key={date.value} label={`Start ${date.label}`} selected={date.value === start} onPress={() => void change(d => ({ ...d, planStart: date.value }))} />)}</Row>
+        <Text role="small" muted>Pick the day your week starts on.</Text>
+        <Row style={{ flexWrap: 'wrap' }}>{options.map((date, i) => <Chip key={date.value} label={i === 0 ? `Today · ${date.label.split(', ')[1]}` : date.label} selected={date.value === start} onPress={() => void change(d => ({ ...d, planStart: date.value }))} />)}</Row>
       </InlineRow>
       <InlineRow label="Household" value={`${data.household.size} ${data.household.size === 1 ? 'person' : 'people'} · ${(data.household.portionSize ?? 'Standard').toLowerCase()} portions`} open={open === 'people'} onToggle={() => toggle('people')}>
         <Stepper bare label="People" value={data.household.size} disabled={busy} onChange={size => void change(d => ({ ...d, household: { ...d.household, size } }))} />
