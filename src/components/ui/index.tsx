@@ -58,11 +58,17 @@ export function IconButton({ name, label, onPress, disabled, compact, bare }: { 
     <Icon name={name} size={compact ? token('component.icon.size.default') : token('component.icon.size.large')} />
   </Pressable>;
 }
-export function Chip({ label, selected, onPress }: { label: string; selected?: boolean; onPress?: () => void }) {
+/**
+ * A small text selector: filters, days parts, meal slots, units. Compact and evenly balanced (the same space above and below the label); the touch
+ * area still reaches 44 points through hit slop, so it stays easy to tap.
+ */
+export function Pill({ label, selected, onPress }: { label: string; selected?: boolean; onPress?: () => void }) {
   const style = [styles.chip, selected && { backgroundColor: colors.brand }];
-  const content = <Text role="small" style={{ color: selected ? colors.onBrand : colors.ink }}>{label}</Text>;
-  return onPress ? <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: !!selected }} style={style}>{content}</Pressable> : <View style={style}>{content}</View>;
+  const content = <Text role="small" style={{ color: selected ? colors.onBrand : colors.ink, lineHeight: 18, includeFontPadding: false }}>{label}</Text>;
+  return onPress ? <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: !!selected }} hitSlop={{ top: 4, bottom: 4, left: 2, right: 2 }} style={style}>{content}</Pressable> : <View style={style}>{content}</View>;
 }
+/** Chip is the name most of the app uses for Pill. */
+export const Chip = Pill;
 const KeyboardScrollContext = createContext<React.RefObject<ScrollViewInstance | null> | null>(null);
 
 /** A field with a suggestion list asks its page to scroll it to the top while the person types, and to scroll back afterwards. */
@@ -213,7 +219,7 @@ export const styles = StyleSheet.create({
   button: { minHeight: layout.buttonHeight, borderRadius: radius.control, paddingHorizontal: token('component.button.padding-inline'), paddingVertical: space.sm,
     flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: token('component.button.gap'), borderWidth: token('component.focus.ring-width') },
   iconButton: { minWidth: token('component.control.min-height'), minHeight: token('component.control.min-height'), borderRadius: radius.control, borderWidth: token('component.focus.ring-width'), justifyContent: 'center', alignItems: 'center' },
-  chip: { paddingHorizontal: space.sm, paddingVertical: space.xs, borderRadius: radius.pill, backgroundColor: colors.subtle, minHeight: token('component.control.min-height'), justifyContent: 'center' },
+  chip: { paddingHorizontal: space.md, paddingVertical: 8, borderRadius: radius.pill, backgroundColor: colors.subtle, minHeight: 36, justifyContent: 'center' },
   field: { backgroundColor: colors.card, minHeight: layout.fieldHeight, paddingHorizontal: space.md, paddingVertical: space.sm, borderRadius: radius.control, borderWidth: token('semantic.border.default') },
   safe: { flex: 1, backgroundColor: colors.canvas }, scroll: { flexGrow: 1, alignItems: 'center' },
   content: { width: '100%', maxWidth: layout.canvasWidth, paddingHorizontal: space.gutter, paddingTop: layout.headerTop, paddingBottom: space.lg, gap: token('component.screen.section-gap') },
