@@ -10,7 +10,7 @@ export interface Recipe {
 export interface MealSwap { label: string; foodId?: string }
 export interface Meal { id: string; recipeId: string; date: string; servings: number; status: 'planned' | 'cooked'; portionFactor?: number; swaps?: Record<string, MealSwap> }
 export interface PantryItem extends Ingredient { id: string; storage: 'fridge' | 'freezer' | 'cupboard'; useBy?: string }
-export interface Household { name: string; size: number; budgetMinor: number; dietaryPreference: 'Any' | 'Vegetarian' | 'Vegan' | 'Pescatarian'; mealTarget?: number; portionSize?: 'Light' | 'Standard' | 'Hearty'; avoidedIngredients?: string[]; nutritionGoals?: string[]; nutritionTargets?: { calories?: number; protein?: number }; accountEmailDraft?: string; invitationEmailDraft?: string; prepDay?: number }
+export interface Household { name: string; size: number; budgetMinor: number; dietaryPreference: 'Any' | 'Vegetarian' | 'Vegan' | 'Pescatarian'; mealTarget?: number; portionSize?: 'Light' | 'Standard' | 'Hearty'; avoidedIngredients?: string[]; nutritionGoals?: string[]; nutritionTargets?: { calories?: number; protein?: number }; accountEmailDraft?: string; invitationEmailDraft?: string; inviteCode?: string; prepDay?: number }
 export interface AppData {
   schemaVersion: 1; onboardingComplete: boolean; household: Household;
   planStart?: string;

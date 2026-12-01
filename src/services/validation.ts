@@ -20,6 +20,7 @@ export function parseData(raw: string): AppData {
   if (h.avoidedIngredients !== undefined && (!strings(h.avoidedIngredients) || h.avoidedIngredients.some(s => !s.trim() || s.length > 100))) throw new Error('Invalid ingredients to avoid.');
   if (h.nutritionGoals !== undefined && (!strings(h.nutritionGoals) || h.nutritionGoals.some(s => !['Balanced meals', 'Higher protein', 'More vegetables', 'More variety'].includes(s)))) throw new Error('Invalid nutrition goals.');
   if (h.nutritionTargets !== undefined && (!object(h.nutritionTargets) || Object.entries(h.nutritionTargets).some(([key, value]) => !['calories', 'protein'].includes(key) || !positive(value)))) throw new Error('Invalid nutrition targets.');
+  if (h.inviteCode !== undefined && (typeof h.inviteCode !== 'string' || !/^[a-z0-9]{4,12}$/.test(h.inviteCode))) throw new Error('Invalid invite code.');
   for (const key of ['accountEmailDraft', 'invitationEmailDraft']) if (h[key] !== undefined && (typeof h[key] !== 'string' || h[key].length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(h[key]))) throw new Error('Invalid email draft.');
   if (h.portionSize !== undefined && !['Light', 'Standard', 'Hearty'].includes(String(h.portionSize))) throw new Error('Invalid portion size.');
   if (h.mealTarget !== undefined && (!Number.isInteger(h.mealTarget) || Number(h.mealTarget) < 1 || Number(h.mealTarget) > 7)) throw new Error('Invalid meal target.');

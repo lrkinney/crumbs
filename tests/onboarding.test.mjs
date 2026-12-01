@@ -1,19 +1,28 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { initialData } from '../src/fixtures/initial-data.ts';
-import { commitOnboarding, nextOnboardingStep, onboardingProgress } from '../src/services/onboarding.ts';
+import { commitOnboarding, inviteLink, newInviteCode, nextOnboardingStep, onboardingProgress } from '../src/services/onboarding.ts';
 import { parseData } from '../src/services/validation.ts';
 import { createRepository } from '../src/services/repository.ts';
 
-test('the complete onboarding journey visits ingredients to avoid immediately before eating preferences', () => {
+test('the journey runs name, eating, goals, ingredients to avoid, pantry, budget, then who is cooking', () => {
   const seen = []; let step = 'welcome';
   while (step !== 'review') { seen.push(step); step = nextOnboardingStep(step); assert(seen.length < 15); }
-  assert.deepEqual(seen, ['welcome', 'profile', 'avoid', 'dietary', 'goals', 'pantry', 'budget', 'portions', 'household']);
-  assert.deepEqual(seen.slice(1).map(onboardingProgress), [1, 2, 3, 4, 5, 6, 7, 8]);
+  assert.deepEqual(seen, ['welcome', 'profile', 'dietary', 'goals', 'avoid', 'pantry', 'budget', 'portions']);
+  assert.deepEqual(seen.slice(1).map(onboardingProgress), [1, 2, 3, 4, 5, 6, 7]);
   assert.equal(nextOnboardingStep('targets'), 'goals');
-  assert.equal(nextOnboardingStep('account'), 'invite');
-  assert.equal(nextOnboardingStep('invite'), 'invitation');
-  assert.equal(nextOnboardingStep('invitation'), 'review');
+  assert.equal(nextOnboardingStep('account'), 'profile');
+  assert.equal(onboardingProgress('review'), 7);
+});
+
+test('invite links are personal, stable for a code, and valid in saved data', () => {
+  assert.equal(inviteLink('Alex', 'k7m2xq'), 'https://crumbs-phi-three.vercel.app/join/alex-k7m2xq');
+  assert.equal(inviteLink('  ', 'k7m2xq'), 'https://crumbs-phi-three.vercel.app/join/k7m2xq');
+  assert.match(newInviteCode(), /^[a-z0-9]{6}$/);
+  const data = initialData(); data.household.inviteCode = newInviteCode();
+  assert.doesNotThrow(() => parseData(JSON.stringify(data)));
+  data.household.inviteCode = 'No Good!';
+  assert.throws(() => parseData(JSON.stringify(data)));
 });
 
 test('all restored onboarding choices and pantry amounts survive saving and reopening', async () => {

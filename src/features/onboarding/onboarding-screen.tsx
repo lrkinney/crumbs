@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { BackHandler, View } from 'react-native';
+import { BackHandler, Platform, Share, View } from 'react-native';
 import { router } from 'expo-router';
 import { Button, Field, IconButton, Row, Screen, Stack, Stepper, Text } from '@/components/ui';
 import { ChoiceCard } from '@/components/choice-card';
-import { InfoCard, SettingsList, SettingsRow } from '@/components/app-screen';
+import { SettingsList, SettingsRow } from '@/components/app-screen';
 import { PlateOrbit } from '@/components/plate-orbit';
 import { photoPlates } from '@/features/recipes/recipe-card';
 import { ingredientCatalog } from '@/fixtures/recipes';
@@ -12,14 +12,14 @@ import type { Household, PantryItem } from '@/models/domain';
 import { QuantityInput } from '@/components/quantity-input';
 import { PantryQuantity, PantryRow } from '@/features/onboarding/pantry-row';
 import { money } from '@/services/planning';
-import { avoidanceGroups, commitOnboarding, nextOnboardingStep, nutritionGoals, onboardingProgress, pantryStarters, type OnboardingStep } from '@/services/onboarding';
+import { avoidanceGroups, commitOnboarding, inviteLink, newInviteCode, nextOnboardingStep, nutritionGoals, onboardingProgress, pantryStarters, type OnboardingStep } from '@/services/onboarding';
 import { ingredientQuantity, inputUnits, toStoredQuantity, type InputUnit } from '@/services/quantities';
 import { colors, radius, space, token } from '@/theme';
 import { FoodAutocompleteField } from '@/components/food-autocomplete-field';
 import { pantrySuggestions } from '@/services/pantry-suggestions';
 
 const copy: Record<Exclude<OnboardingStep, 'welcome'>, { title: string; description: string; primary: string; secondary?: string }> = {
-  profile: { title: 'What should we\ncall you?', description: 'A name makes your plan feel like yours.', primary: 'Continue', secondary: 'Skip for now' },
+  profile: { title: 'What should we\ncall you?', description: '', primary: 'Continue' },
   avoid: { title: 'Any ingredients\nto avoid?', description: 'Select any that apply, or continue with none.', primary: 'Save and continue', secondary: 'No allergies or restrictions' },
   dietary: { title: 'How do you\nlike to eat?', description: 'Choose one eating preference.', primary: 'Continue', secondary: 'Skip preferences' },
   goals: { title: 'What matters\non your plate?', description: 'Choose any goals that fit your routine.', primary: 'Continue', secondary: 'Skip for now' },
@@ -27,12 +27,11 @@ const copy: Record<Exclude<OnboardingStep, 'welcome'>, { title: string; descript
   pantry: { title: 'What’s already\nin your kitchen?', description: 'Start with a few items. We’ll use them to reduce repeat buys.', primary: 'Save pantry and continue', secondary: 'Add pantry items later' },
   budget: { title: 'What’s your\nweekly budget?', description: 'Set a grocery budget for everyone in this plan.', primary: 'Save budget', secondary: 'Set a budget later' },
   portions: { title: 'Who are you\ncooking for?', description: 'We’ll scale ingredients to your household and appetite.', primary: 'Save portions', secondary: 'Use default portions' },
-  household: { title: 'Plan better,\ntogether.', description: 'Set up your household now, or keep planning on your own.', primary: 'Set up household', secondary: 'Continue on my own' },
   review: { title: 'Your kitchen,\nyour way.', description: 'Review your setup. Tap a row to make a change.', primary: 'Finish setup' },
-  account: { title: 'Keep your\nhousehold in sync.', description: 'Account sign-in isn’t connected yet. You can preview household setup.', primary: 'Continue to invitation', secondary: 'Continue without an account' },
-  invite: { title: 'Who’s joining\nyour table?', description: 'Save an invitation draft for a partner, family member or housemate.', primary: 'Save invitation draft', secondary: 'Invite someone later' },
-  invitation: { title: 'Your invitation\nis drafted.', description: 'Saved with your setup on this device. It hasn’t been sent.', primary: 'Review my setup' },
+  account: { title: 'Create your\naccount.', description: '', primary: 'Continue' },
 };
+/** There is no Google sign-in behind this yet: the button fills in this first name as if it came from the account. */
+const simulatedGoogleAccount = { firstName: 'Alex' };
 const toggle = (items: string[], value: string) => items.includes(value) ? items.filter(item => item !== value) : [...items, value];
 const emailValid = (value: string) => value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 function initialStep(editing?: string): OnboardingStep {
@@ -45,7 +44,7 @@ export function OnboardingScreen({ editing }: { editing?: string }) {
   const [step, setStep] = useState<OnboardingStep>(() => initialStep(editing));
   const [history, setHistory] = useState<OnboardingStep[]>([]);
   const [reviewEditing, setReviewEditing] = useState(false);
-  const [name, setName] = useState(data.household.name);
+  const [name, setName] = useState(editing || data.onboardingComplete ? data.household.name : '');
   const [size, setSize] = useState(data.household.size);
   const [budget, setBudget] = useState(String(data.household.budgetMinor / 100));
   const [preference, setPreference] = useState<Household['dietaryPreference']>(data.household.dietaryPreference);
@@ -62,9 +61,9 @@ export function OnboardingScreen({ editing }: { editing?: string }) {
   const [shownUnit, setShownUnit] = useState<Record<string, InputUnit>>({});
   const [accountEmail, setAccountEmail] = useState(data.household.accountEmailDraft ?? '');
   const [accountDraft, setAccountDraft] = useState(data.household.accountEmailDraft);
-  const [invitationDraft, setInvitationDraft] = useState(data.household.invitationEmailDraft);
+  const [inviteCode] = useState(() => data.household.inviteCode ?? newInviteCode());
+  const [copied, setCopied] = useState(false);
   const [password, setPassword] = useState('');
-  const [inviteEmail, setInviteEmail] = useState(data.household.invitationEmailDraft ?? '');
   const [error, setError] = useState('');
   const allAvoided = [...new Set([...avoided, ...otherAvoided.split(',').map(s => s.trim()).filter(Boolean)])];
   function go(target: OnboardingStep) { setError(''); setHistory(h => [...h, step]); setStep(target); }
@@ -87,17 +86,17 @@ export function OnboardingScreen({ editing }: { editing?: string }) {
     if ((step === 'budget' || step === 'review') && (!Number.isFinite(Number(budget)) || Number(budget) < .01 || Number(budget) > 10000)) return 'Enter a weekly budget between $0.01 and $10,000.';
     if ((step === 'targets' || step === 'review') && [calories, protein].some(s => s.trim() && (!Number.isFinite(Number(s)) || Number(s) <= 0))) return 'Use positive numbers for your targets, or leave them blank.';
     if ((step === 'avoid' || step === 'review') && allAvoided.some(s => s.length > 100)) return 'Keep each ingredient name under 100 characters.';
-    if (step === 'account' && accountEmail && !emailValid(accountEmail.trim())) return 'Enter a valid email address, or leave it blank to preview.';
-    if (step === 'invite' && !emailValid(inviteEmail.trim())) return 'Enter a valid email address for your invitation draft.';
+    if (step === 'account' && !emailValid(accountEmail.trim())) return 'Enter a valid email address.';
+    if (step === 'account' && password.length < 8) return 'Use at least 8 characters for your password.';
     if (step === 'pantry' && food.trim()) return 'Tap Add to save this food, or clear the food field to continue.';
     return '';
   }
   async function save(complete: boolean) {
     const message = validate(); if (message) { setError(message); return; }
-    const household: Household = { ...data.household, name: name.trim(), size, budgetMinor: Math.round(Number(budget) * 100), dietaryPreference: preference, portionSize: portion,
+    const household: Household = { ...data.household, name: name.trim() || data.household.name, size, budgetMinor: Math.round(Number(budget) * 100), dietaryPreference: preference, portionSize: portion,
       avoidedIngredients: allAvoided, nutritionGoals: goals,
       nutritionTargets: { ...(calories.trim() ? { calories: Number(calories) } : {}), ...(protein.trim() ? { protein: Number(protein) } : {}) },
-      accountEmailDraft: accountDraft, invitationEmailDraft: invitationDraft };
+      accountEmailDraft: accountDraft, inviteCode };
     if (await change(d => commitOnboarding(d, { household, pantry }, complete))) router.replace(editing ? '/household' : '/');
   }
   function advance(skip = false) {
@@ -105,7 +104,6 @@ export function OnboardingScreen({ editing }: { editing?: string }) {
     if (!skip) { const message = validate(); if (message) { setError(message); return; } }
     if (step === 'review') { void save(true); return; }
     if (skip) {
-      if (step === 'profile') setName(data.household.name);
       if (step === 'avoid') { setAvoided([]); setOtherAvoided(''); }
       if (step === 'dietary') setPreference('Any');
       if (step === 'goals') setGoals([]);
@@ -116,16 +114,23 @@ export function OnboardingScreen({ editing }: { editing?: string }) {
     }
     if (step === 'targets') { back(); return; }
     if (editing) { void save(false); return; }
-    if (reviewEditing && step !== 'household' && step !== 'account' && step !== 'invite') { setReviewEditing(false); go('review'); return; }
-    if (step === 'household' && !skip) { go('account'); return; }
-    if ((step === 'household' || step === 'account' || step === 'invite') && skip) {
-      if (step === 'account') { setAccountEmail(data.household.accountEmailDraft ?? ''); setPassword(''); }
-      if (step === 'invite') setInviteEmail(data.household.invitationEmailDraft ?? '');
-      setReviewEditing(false); go('review'); return;
-    }
-    if (step === 'account') { setAccountDraft(accountEmail.trim() || undefined); setPassword(''); }
-    if (step === 'invite') setInvitationDraft(inviteEmail.trim());
+    if (reviewEditing && step !== 'account') { setReviewEditing(false); go('review'); return; }
+    if (step === 'account') { setAccountDraft(accountEmail.trim()); setPassword(''); }
     go(nextOnboardingStep(step));
+  }
+  async function copyInvite() {
+    const link = inviteLink(name, inviteCode);
+    try {
+      if (Platform.OS === 'web') {
+        try { await navigator.clipboard.writeText(link); } catch {
+          // Older browsers and some embedded views block the clipboard API; fall back to copying from a hidden field.
+          const field = document.createElement('textarea'); field.value = link; field.style.position = 'fixed'; field.style.opacity = '0';
+          document.body.appendChild(field); field.select(); const ok = document.execCommand('copy'); document.body.removeChild(field);
+          if (!ok) throw new Error('copy failed');
+        }
+      } else await Share.share({ message: link });
+      setCopied(true); setTimeout(() => setCopied(false), 2200);
+    } catch { setError('Couldn’t copy the link. Press and hold it to copy it yourself.'); }
   }
   function edit(target: OnboardingStep) { setReviewEditing(true); go(target); }
   function addFood() {
@@ -145,21 +150,20 @@ export function OnboardingScreen({ editing }: { editing?: string }) {
   const footerStyle = { paddingTop: 0, paddingBottom: space.lg, gap: 0 };
   const ghostStyle = { minHeight: token('foundation.space.48') - space.xxs };
   if (step === 'welcome') return <Screen contentStyle={{ paddingTop: token('foundation.space.40') }} footerContentStyle={footerStyle}
-    footer={<><Button label="Get started" onPress={() => go('profile')} /><Button label="Set up later" variant="ghost" style={ghostStyle} busy={busy} onPress={() => void save(true)} /></>}>
+    footer={<><Button label="Continue with Google" onPress={() => { setName(simulatedGoogleAccount.firstName); go('profile'); }} /><Button label="Sign up with email" variant="secondary" onPress={() => go('account')} /><Button label="Skip for now" variant="ghost" style={ghostStyle} busy={busy} onPress={() => void save(true)} /></>}>
     <PlateOrbit images={photoPlates} />
     <Stack gap={space.xs}><Text role="display" accessibilityRole="header">Good food.{'\n'}Fewer crumbs.</Text><Text muted>Spend less, save time and make the most of what’s already in your kitchen.</Text></Stack>
-    <InfoCard emphasized largeTitle title="Make CRUMBS yours" description="A few small steps for food preferences, your budget and your household. Skip anything you don’t need." />
     {saveError ? <Text accessibilityRole="alert" style={{ color: colors.error }}>{saveError}</Text> : null}
   </Screen>;
   const current = copy[step];
   const progress = onboardingProgress(step);
   return <Screen key={step} contentStyle={{ paddingTop: token('foundation.space.28') }} footerContentStyle={footerStyle}
-    footer={<><Button label={editing && step !== 'targets' ? 'Save changes' : reviewEditing && !['review', 'targets', 'household', 'account', 'invite', 'invitation'].includes(step) ? 'Save and review' : current.primary} busy={busy} onPress={() => advance()} />{current.secondary && !editing && !reviewEditing ? <Button label={current.secondary} variant="ghost" style={ghostStyle} disabled={busy} onPress={() => advance(true)} /> : null}</>}>
-    <Stack gap={space.sm}><Row style={{ justifyContent: 'space-between' }}><IconButton name="back" label="Go back" disabled={busy} onPress={back} /><Text role="small" muted>{editing ? 'Your kitchen' : `${progress} of 8`}</Text></Row>
-      <View accessibilityRole="progressbar" accessibilityLabel="Your kitchen setup" accessibilityValue={{ min: 0, max: 8, now: progress }} style={{ flexDirection: 'row', gap: space.xxs }}>{Array.from({ length: 8 }, (_, i) => <View key={i} style={{ height: space.xxs, flex: 1, borderRadius: token('foundation.radius.2'), backgroundColor: i < progress ? colors.brand : colors.border }} />)}</View>
+    footer={<><Button label={editing && step !== 'targets' ? 'Save changes' : reviewEditing && !['review', 'targets', 'account'].includes(step) ? 'Save and review' : current.primary} busy={busy} onPress={() => advance()} />{current.secondary && !editing && !reviewEditing ? <Button label={current.secondary} variant="ghost" style={ghostStyle} disabled={busy} onPress={() => advance(true)} /> : null}</>}>
+    <Stack gap={space.sm}><Row style={{ justifyContent: 'space-between' }}><IconButton name="back" label="Go back" disabled={busy} onPress={back} /><Text role="small" muted>{editing ? 'Your kitchen' : progress ? `${progress} of 7` : ''}</Text></Row>
+      <View accessibilityRole="progressbar" accessibilityLabel="Your kitchen setup" accessibilityValue={{ min: 0, max: 7, now: progress }} style={{ flexDirection: 'row', gap: space.xxs }}>{Array.from({ length: 7 }, (_, i) => <View key={i} style={{ height: space.xxs, flex: 1, borderRadius: token('foundation.radius.2'), backgroundColor: i < progress ? colors.brand : colors.border }} />)}</View>
     </Stack>
-    <Stack gap={space.xs}><Text role="display" accessibilityRole="header">{current.title}</Text><Text muted>{current.description}</Text></Stack>
-    {step === 'profile' ? <Stack gap={space.sm}><Field label="Your name" value={name} onChangeText={setName} maxLength={60} autoComplete="given-name" /><Text muted>A little planning. More room for life.</Text><InfoCard emphasized largeTitle title="A little setup. A lot less stress." description="Choose what matters to you. You can skip optional steps and change them later." /></Stack> : null}
+    <Stack gap={space.xs}><Text role="display" accessibilityRole="header">{current.title}</Text>{current.description ? <Text muted>{current.description}</Text> : null}</Stack>
+    {step === 'profile' ? <Field label="Your name" value={name} onChangeText={setName} maxLength={60} autoComplete="given-name" /> : null}
     {step === 'avoid' ? <Stack gap={space.md}>{avoidanceGroups.map(group => <Stack key={group.title} gap={space.sm}><Text role="label">{group.title}</Text>{group.items.map(([title, description]) => <ChoiceCard key={title} multiple title={title} description={description} selected={avoided.includes(title)} onPress={() => setAvoided(items => toggle(items, title))} />)}</Stack>)}
       {avoided.filter(value => !avoidanceGroups.some(group => group.items.some(([title]) => title === value))).map(value => <ChoiceCard key={value} multiple title={value} selected onPress={() => setAvoided(items => toggle(items, value))} />)}
       <FoodAutocompleteField label="Another ingredient to avoid" value={otherAvoided} onChangeText={setOtherAvoided} placeholder="Type an ingredient to avoid"
@@ -194,15 +198,18 @@ export function OnboardingScreen({ editing }: { editing?: string }) {
         <Text role="small" muted>New foods go in your cupboard. You can change where they’re stored in Pantry.</Text>
       </Stack>
     </Stack> : null}
+    {step === 'account' ? <Stack gap={space.md}><Field label="Email address" value={accountEmail} onChangeText={setAccountEmail} autoCapitalize="none" keyboardType="email-address" autoComplete="email" /><Field label="Password" value={password} onChangeText={setPassword} secureTextEntry autoComplete="new-password" /><Text role="small" muted>Sign-up isn’t connected yet, so no account is created and your password isn’t saved.</Text></Stack> : null}
     {step === 'budget' ? <Stack gap={space.sm}>{[[50, 'Keep grocery costs low'], [75, 'A little more flexibility'], [100, 'More room for your household']].map(([value, help]) => <ChoiceCard key={value} title={`$${value} / week`} description={String(help)} selected={Number(budget) === value} onPress={() => setBudget(String(value))} />)}<Field label="Or enter a weekly amount ($)" value={budget} onChangeText={setBudget} keyboardType="decimal-pad" /><Text muted>Recipe prices are estimates. Your budget can be changed anytime.</Text></Stack> : null}
-    {step === 'portions' ? <Stack gap={space.md}><Stack style={{ backgroundColor: colors.subtle, borderRadius: radius.card, padding: space.md }}><Stepper label="People per meal" value={size} onChange={setSize} /></Stack>
-      <Text role="label">Usual portion size</Text>{([['Light', 'Smaller servings'], ['Standard', 'Regular servings'], ['Hearty', 'Larger servings']] as const).map(([value, help]) => <ChoiceCard key={value} title={value} description={help} selected={portion === value} onPress={() => setPortion(value)} />)}
+    {step === 'portions' ? <Stack gap={space.lg}><Stack style={{ backgroundColor: colors.subtle, borderRadius: radius.card, padding: space.md }}><Stepper label="People per meal" value={size} onChange={setSize} /></Stack>
+      <Stack gap={space.sm}><Text role="label">Usual portion size</Text>{([['Light', 'Smaller servings'], ['Standard', 'Regular servings'], ['Hearty', 'Larger servings']] as const).map(([value, help]) => <ChoiceCard key={value} title={value} description={help} selected={portion === value} onPress={() => setPortion(value)} />)}</Stack>
+      <Stack gap={space.sm}><Text role="label">Cooking with someone?</Text>
+        <View style={{ borderRadius: radius.control, borderWidth: token('semantic.border.default'), borderColor: colors.border, backgroundColor: colors.card, paddingHorizontal: space.md, paddingVertical: space.sm }}>
+          <Text role="small" selectable numberOfLines={1} accessibilityLabel="Your invite link">{inviteLink(name, inviteCode)}</Text>
+        </View>
+        <Button label={copied ? 'Link copied' : 'Copy invite link'} variant="secondary" onPress={() => void copyInvite()} />
+      </Stack>
     </Stack> : null}
-    {step === 'household' ? <Stack><InfoCard emphasized largeTitle title="One plan. Everyone in sync." description="Share recipe choices, pantry items and a grocery budget with your household." /><Field label="Household status" editable={false} value={invitationDraft ? `Invitation draft: ${invitationDraft}` : 'Just me'} /><Text muted>Sharing isn’t connected yet. Household setup saves a local draft.</Text></Stack> : null}
-    {step === 'account' ? <Stack><Field label="Email address" value={accountEmail} onChangeText={setAccountEmail} autoCapitalize="none" keyboardType="email-address" autoComplete="email" /><Field label="Password" value={password} onChangeText={setPassword} secureTextEntry autoComplete="new-password" /><Text muted>No account will be created. Your password is never saved.</Text></Stack> : null}
-    {step === 'invite' ? <Stack><Field label="Their email address" value={inviteEmail} onChangeText={setInviteEmail} autoCapitalize="none" keyboardType="email-address" autoComplete="email" /><InfoCard emphasized title="Keep their place at the table." description="Save their email for later. Invitations and shared plans aren’t connected yet." /></Stack> : null}
-    {step === 'invitation' ? <Stack><InfoCard emphasized title="Invitation draft for" description={inviteEmail} /><Text muted>You can start planning now. Finish setup to keep this draft on your device.</Text></Stack> : null}
-    {step === 'review' ? <SettingsList><SettingsRow title="Name" value={name} onPress={() => edit('profile')} /><SettingsRow title="Ingredients to avoid" value={allAvoided.join(', ') || 'None selected'} onPress={() => edit('avoid')} /><SettingsRow title="Diet" value={preference === 'Any' ? 'No preference' : preference} onPress={() => edit('dietary')} /><SettingsRow title="Goals" value={goals.join(', ') || 'No goals selected'} onPress={() => edit('goals')} /><SettingsRow title="Nutrition targets" value={[calories && `${calories} kcal`, protein && `${protein} g protein`].filter(Boolean).join(' · ') || 'Not set'} onPress={() => edit('targets')} /><SettingsRow title="Pantry" value={`${pantry.length} ${pantry.length === 1 ? 'item' : 'items'} added`} onPress={() => edit('pantry')} /><SettingsRow title="Budget" value={money(Number(budget) * 100)} onPress={() => edit('budget')} /><SettingsRow title="Portions" value={`${size} ${size === 1 ? 'person' : 'people'} · ${portion}`} onPress={() => edit('portions')} /><SettingsRow title="Household" value={invitationDraft ? `Invitation draft: ${invitationDraft}` : 'Just me'} onPress={() => edit('household')} /></SettingsList> : null}
+    {step === 'review' ? <SettingsList><SettingsRow title="Name" value={name} onPress={() => edit('profile')} /><SettingsRow title="Diet" value={preference === 'Any' ? 'No preference' : preference} onPress={() => edit('dietary')} /><SettingsRow title="Goals" value={goals.join(', ') || 'No goals selected'} onPress={() => edit('goals')} /><SettingsRow title="Nutrition targets" value={[calories && `${calories} kcal`, protein && `${protein} g protein`].filter(Boolean).join(' · ') || 'Not set'} onPress={() => edit('targets')} /><SettingsRow title="Ingredients to avoid" value={allAvoided.join(', ') || 'None selected'} onPress={() => edit('avoid')} /><SettingsRow title="Pantry" value={`${pantry.length} ${pantry.length === 1 ? 'item' : 'items'} added`} onPress={() => edit('pantry')} /><SettingsRow title="Budget" value={money(Number(budget) * 100)} onPress={() => edit('budget')} /><SettingsRow title="Portions" value={`${size} ${size === 1 ? 'person' : 'people'} · ${portion}`} onPress={() => edit('portions')} /></SettingsList> : null}
     {error || saveError ? <Text accessibilityRole="alert" style={{ color: colors.error }}>{error || saveError}</Text> : null}
   </Screen>;
 }

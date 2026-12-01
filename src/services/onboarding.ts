@@ -1,7 +1,8 @@
 import type { AppData, Household, PantryItem } from '../models/domain.ts';
 
-export const onboardingSteps = ['profile', 'avoid', 'dietary', 'goals', 'pantry', 'budget', 'portions', 'household'] as const;
-export type OnboardingStep = 'welcome' | typeof onboardingSteps[number] | 'targets' | 'account' | 'invite' | 'invitation' | 'review';
+/** After sign-up (the welcome screen, then the email form if that was chosen): name, eating, goals, avoids, pantry, budget, and who is cooking (with the invite link). */
+export const onboardingSteps = ['profile', 'dietary', 'goals', 'avoid', 'pantry', 'budget', 'portions'] as const;
+export type OnboardingStep = 'welcome' | typeof onboardingSteps[number] | 'targets' | 'account' | 'review';
 export const avoidanceGroups = [
   { title: 'Dairy & eggs', items: [['Milk', 'Milk and dairy'], ['Eggs', 'Egg ingredients']] },
   { title: 'Nuts & legumes', items: [['Peanuts', 'Peanut ingredients'], ['Tree nuts', 'Almonds, walnuts and other nuts'], ['Soy', 'Soy ingredients']] },
@@ -19,19 +20,24 @@ export interface OnboardingDraft {
   pantry: PantryItem[];
 }
 export function nextOnboardingStep(step: OnboardingStep): OnboardingStep {
-  if (step === 'welcome') return 'profile';
+  if (step === 'welcome' || step === 'account') return 'profile';
   if (step === 'targets') return 'goals';
-  if (step === 'account') return 'invite';
-  if (step === 'invite') return 'invitation';
-  if (step === 'invitation' || step === 'household') return 'review';
   const index = onboardingSteps.indexOf(step as typeof onboardingSteps[number]);
   return onboardingSteps[index + 1] ?? 'review';
 }
 export function onboardingProgress(step: OnboardingStep) {
-  if (step === 'welcome') return 0;
-  if (step === 'targets') return 4;
+  if (step === 'welcome' || step === 'account') return 0;
+  if (step === 'targets') return 3;
   const index = onboardingSteps.indexOf(step as typeof onboardingSteps[number]);
-  return index < 0 ? 8 : index + 1;
+  return index < 0 ? onboardingSteps.length : index + 1;
+}
+export const APP_URL = 'https://crumbs-phi-three.vercel.app';
+/** A short random code for a household's invite link. */
+export const newInviteCode = (random: () => number = Math.random) => Array.from({ length: 6 }, () => 'abcdefghjkmnpqrstuvwxyz23456789'[Math.floor(random() * 31)]).join('');
+/** A personal link to share, like https://crumbs-phi-three.vercel.app/join/alex-7k2xq9. There is no server behind it yet. */
+export function inviteLink(name: string, code: string) {
+  const slug = name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 20);
+  return `${APP_URL}/join/${slug ? `${slug}-` : ''}${code}`;
 }
 export function commitOnboarding(data: AppData, draft: OnboardingDraft, complete: boolean): AppData {
   return { ...data, onboardingComplete: complete || data.onboardingComplete, household: { ...draft.household }, pantry: draft.pantry.map(item => ({ ...item })) };
