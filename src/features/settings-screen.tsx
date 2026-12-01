@@ -13,7 +13,6 @@ export function SettingsScreen() {
       <SettingsRow title="Food preferences" description="Ingredients and cuisines you enjoy" onPress={() => router.push('/onboarding?edit=dietary')} />
       <SettingsRow title="Nutrition goals" description="Optional guidance for your plan" onPress={() => router.push('/onboarding?edit=goals')} />
       <SettingsRow title="Weekly budget" description="Adjust your grocery estimate" onPress={() => router.push('/onboarding?edit=budget')} />
-      <SettingsRow title="Review onboarding" description="Revisit every setup screen with your saved choices" onPress={() => router.push('/onboarding')} />
       <SettingsRow title="Account & settings" description="Sign in, privacy, and notifications" onPress={() => router.push('/account-settings')} />
     </SettingsList>
   </AppScreen>;

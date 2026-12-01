@@ -31,7 +31,7 @@ const copy: Record<Exclude<OnboardingStep, 'welcome'>, { title: string; descript
   account: { title: 'Create your\naccount.', description: '', primary: 'Continue' },
 };
 /** There is no Google sign-in behind this yet: the button fills in this first name as if it came from the account. */
-const simulatedGoogleAccount = { firstName: 'Alex' };
+const simulatedGoogleAccount = { firstName: 'Brian' };
 const toggle = (items: string[], value: string) => items.includes(value) ? items.filter(item => item !== value) : [...items, value];
 const emailValid = (value: string) => value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 function initialStep(editing?: string): OnboardingStep {
@@ -149,10 +149,14 @@ export function OnboardingScreen({ editing }: { editing?: string }) {
   }
   const footerStyle = { paddingTop: 0, paddingBottom: space.lg, gap: 0 };
   const ghostStyle = { minHeight: token('foundation.space.48') - space.xxs };
-  if (step === 'welcome') return <Screen contentStyle={{ paddingTop: token('foundation.space.40') }} footerContentStyle={footerStyle}
-    footer={<><Button label="Continue with Google" onPress={() => { setName(simulatedGoogleAccount.firstName); go('profile'); }} /><Button label="Sign up with email" variant="secondary" onPress={() => go('account')} /><Button label="Skip for now" variant="ghost" style={ghostStyle} busy={busy} onPress={() => void save(true)} /></>}>
+  if (step === 'welcome') return <Screen contentStyle={{ paddingTop: token('foundation.space.40') }}>
     <PlateOrbit images={photoPlates} />
     <Stack gap={space.xs}><Text role="display" accessibilityRole="header">Good food.{'\n'}Fewer crumbs.</Text><Text muted>Spend less, save time and make the most of what’s already in your kitchen.</Text></Stack>
+    <Stack gap={space.sm}>
+      <Button label="Continue with Google" onPress={() => { setName(simulatedGoogleAccount.firstName); go('profile'); }} />
+      <Button label="Sign up with email" variant="secondary" onPress={() => go('account')} />
+      <Button label="Skip for now" variant="ghost" style={ghostStyle} busy={busy} onPress={() => void save(true)} />
+    </Stack>
     {saveError ? <Text accessibilityRole="alert" style={{ color: colors.error }}>{saveError}</Text> : null}
   </Screen>;
   const current = copy[step];
@@ -198,11 +202,11 @@ export function OnboardingScreen({ editing }: { editing?: string }) {
         <Text role="small" muted>New foods go in your cupboard. You can change where they’re stored in Pantry.</Text>
       </Stack>
     </Stack> : null}
-    {step === 'account' ? <Stack gap={space.md}><Field label="Email address" value={accountEmail} onChangeText={setAccountEmail} autoCapitalize="none" keyboardType="email-address" autoComplete="email" /><Field label="Password" value={password} onChangeText={setPassword} secureTextEntry autoComplete="new-password" /><Text role="small" muted>Sign-up isn’t connected yet, so no account is created and your password isn’t saved.</Text></Stack> : null}
+    {step === 'account' ? <Stack gap={space.md}><Field label="Email address" value={accountEmail} onChangeText={setAccountEmail} autoCapitalize="none" keyboardType="email-address" autoComplete="email" /><Field label="Password" value={password} onChangeText={setPassword} secureTextEntry autoComplete="new-password" /></Stack> : null}
     {step === 'budget' ? <Stack gap={space.sm}>{[[50, 'Keep grocery costs low'], [75, 'A little more flexibility'], [100, 'More room for your household']].map(([value, help]) => <ChoiceCard key={value} title={`$${value} / week`} description={String(help)} selected={Number(budget) === value} onPress={() => setBudget(String(value))} />)}<Field label="Or enter a weekly amount ($)" value={budget} onChangeText={setBudget} keyboardType="decimal-pad" /><Text muted>Recipe prices are estimates. Your budget can be changed anytime.</Text></Stack> : null}
     {step === 'portions' ? <Stack gap={space.lg}><Stack style={{ backgroundColor: colors.subtle, borderRadius: radius.card, padding: space.md }}><Stepper label="People per meal" value={size} onChange={setSize} /></Stack>
       <Stack gap={space.sm}><Text role="label">Usual portion size</Text>{([['Light', 'Smaller servings'], ['Standard', 'Regular servings'], ['Hearty', 'Larger servings']] as const).map(([value, help]) => <ChoiceCard key={value} title={value} description={help} selected={portion === value} onPress={() => setPortion(value)} />)}</Stack>
-      <Stack gap={space.sm}><Text role="label">Cooking with someone?</Text>
+      <Stack gap={space.sm}><Stack gap={space.xxs}><Text role="label">Cooking with someone?</Text><Text muted>Send this link to a partner, roommate or family member. Once they join, you’ll share one meal plan, one pantry and one grocery list, so nobody buys the same thing twice.</Text></Stack>
         <View style={{ borderRadius: radius.control, borderWidth: token('semantic.border.default'), borderColor: colors.border, backgroundColor: colors.card, paddingHorizontal: space.md, paddingVertical: space.sm }}>
           <Text role="small" selectable numberOfLines={1} accessibilityLabel="Your invite link">{inviteLink(name, inviteCode)}</Text>
         </View>
