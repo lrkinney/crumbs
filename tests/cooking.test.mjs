@@ -206,3 +206,24 @@ test('a group suggestion that is the same as a hand-picked one is not listed twi
   const labels = swapSuggestions('chicken').map(o => o.label.toLowerCase());
   assert.equal(labels.filter(l => l.startsWith('chicken thigh')).length, 1);
 });
+
+test('weeks start on the weekday the plan starts on, for budgets and prep day too', async () => {
+  const { weekBounds, setFirstWeekday, firstWeekdayOf, weekBudgetStatus } = await import('../src/services/planning.ts');
+  assert.deepEqual(weekBounds('2026-12-02'), { start: '2026-11-29', end: '2026-12-05' }, 'Sunday start by default');
+  assert.deepEqual(weekBounds('2026-12-02', 2), { start: '2026-12-01', end: '2026-12-07' });
+  assert.deepEqual(weekBounds('2026-12-01', 2), { start: '2026-12-01', end: '2026-12-07' }, 'the first day is in its own week');
+  assert.deepEqual(weekBounds('2026-12-07', 2), { start: '2026-12-01', end: '2026-12-07' }, 'and so is the last');
+  assert.equal(firstWeekdayOf('2026-12-01'), 2);
+  assert.equal(firstWeekdayOf(undefined), 0);
+  try {
+    setFirstWeekday(2);
+    // a Tue-Mon plan: meals on the Sunday and Monday at the end belong to the same week and the same budget as the Tuesday
+    const d = initialData(); d.planStart = '2026-12-01';
+    d.meals = [meal('a', 'honey-sriracha-chicken', '2026-12-01'), meal('b', 'chicken-souvlaki', '2026-12-06'), meal('c', 'tofu-piccata', '2026-12-07')];
+    const together = weekBudgetStatus(d, '2026-12-01').plannedMinor;
+    assert.equal(together, weekBudgetStatus(d, '2026-12-07').plannedMinor, 'Tuesday and the following Monday are one week');
+    assert.ok(together > weekBudgetStatus({ ...d, meals: d.meals.slice(0, 1) }, '2026-12-01').plannedMinor);
+    assert.equal(prepDateFor(d, '2026-12-03'), '2026-12-06', 'a usual prep day of Sunday falls on the Sunday inside the Tue-Mon week');
+    assert.equal(prepDateFor({ ...d, household: { ...d.household, prepDay: 2 } }, '2026-12-03'), '2026-12-01');
+  } finally { setFirstWeekday(0); }
+});

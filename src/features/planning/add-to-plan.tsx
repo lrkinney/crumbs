@@ -53,7 +53,7 @@ export function AddToPlan({ recipe, onClose, meal, servings: initialServings }: 
           : <Button label="Go to Plan" style={{ flex: 1, minHeight: token('component.button.height.large') }} onPress={() => { onClose(); router.navigate({ pathname: '/plan', params: { date } }); }} />}</Row>
     </Stack> : <Stack>
       <Text role="card">{recipe.title}</Text><Text muted>Choose a day. You can change this later.</Text>
-      <PlanCalendar date={date} onChange={value => { setDate(value); setOverviewOpen(true); }} weekOf={meal?.date ?? data.planStart ?? localDate()} disabled={busy} />
+      <PlanCalendar date={date} onChange={value => { setDate(value); setOverviewOpen(true); }} weekOf={meal?.date ?? (data.planStart && data.planStart > localDate() ? data.planStart : localDate())} disabled={busy} pager />
       {date ? <Stack gap={space.xxs}>
         {plannedOnDay.length ? <Pressable hitSlop={space.sm} accessibilityRole="button" accessibilityState={{ expanded: overviewOpen }} accessibilityLabel={`Already planned for ${dateLabel(date)}`} onPress={() => setOverviewOpen(open => !open)}>
           <Row style={{ justifyContent: 'space-between' }}><Text role="body-strong">Already planned · {dateLabel(date)}</Text><Text muted>{overviewOpen ? '⌃' : '⌄'}</Text></Row>

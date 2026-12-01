@@ -23,13 +23,15 @@ export function PlanScreen() {
   const [removing, setRemoving] = useState<Meal | null>(null);
   const [menuMeal, setMenuMeal] = useState<Meal | null>(null);
   const [moveDate, setMoveDate] = useState('');
-  const [date, setDate] = useState(data.planStart ?? localDate());
-  useEffect(() => { setDate(requestedDate && /^\d{4}-\d{2}-\d{2}$/.test(requestedDate) ? requestedDate : data.planStart ?? localDate()); }, [data.planStart, requestedDate]);
+  // Open on today, or on the plan's first day when the plan starts later.
+  const opening = data.planStart && data.planStart > localDate() ? data.planStart : localDate();
+  const [date, setDate] = useState(opening);
+  useEffect(() => { setDate(requestedDate && /^\d{4}-\d{2}-\d{2}$/.test(requestedDate) ? requestedDate : opening); }, [opening, requestedDate]);
   const editingRecipe = editing ? findRecipe(editing.recipeId) : undefined;
   if (!data.meals.length) return <PlanRecap />;
   const onDate = data.meals.filter(m => m.date === date);
   return <AppScreen title="Current Plan" largeTitle back={false} bodyGap={space.md}>
-    <PlanCalendar date={date} onChange={setDate} weekOf={date} />
+    <PlanCalendar date={date} onChange={setDate} weekOf={date} pager />
     <Stack gap={space.lg} style={{ paddingTop: space.xl }}>
       {onDate.length ? onDate.map(meal => { const r = findRecipe(meal.recipeId); if (!r) return null;
         return <Pressable key={meal.id} accessibilityRole="button" accessibilityLabel={`Options for ${r.title}`} onPress={() => { setMenuMeal(meal); setMoveDate(meal.date); }}>
@@ -47,7 +49,7 @@ export function PlanScreen() {
     <Dialog visible={!!menuMeal} title={menuMeal ? recipePresentation[menuMeal.recipeId]?.title ?? findRecipe(menuMeal.recipeId)?.title ?? 'Meal options' : 'Meal options'} onClose={() => setMenuMeal(null)}>
       {menuMeal ? <Stack gap={space.xs}>
         <Text role="body-strong">Move to another day</Text>
-        <PlanCalendar date={moveDate} onChange={setMoveDate} weekOf={moveDate || menuMeal.date} disabled={busy} />
+        <PlanCalendar date={moveDate} onChange={setMoveDate} weekOf={moveDate || menuMeal.date} disabled={busy} pager />
         <Stack gap={space.xs} style={{ paddingTop: space.xs }}>
         <Button label={moveDate === menuMeal.date ? 'Choose another day' : `Move to ${new Date(`${moveDate}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}`} disabled={busy || !moveDate || moveDate === menuMeal.date} onPress={async () => { if (await change(current => ({ ...current, meals: current.meals.map(m => m.id === menuMeal.id ? { ...m, date: moveDate } : m) }))) { setDate(moveDate); setMenuMeal(null); } }} />
         <Button label="Open recipe" variant="secondary" onPress={() => { const id = menuMeal.recipeId; setMenuMeal(null); router.push({ pathname: '/recipes/[id]', params: { id } }); }} />

@@ -1,7 +1,7 @@
 import { cookGuides, type CookGuide, type CookStep } from '../fixtures/cook-guides.ts';
 import { findRecipe } from '../fixtures/recipes.ts';
 import type { AppData, Meal, Recipe, Unit } from '../models/domain.ts';
-import { localDate, mealIngredients, weekBounds } from './planning.ts';
+import { getFirstWeekday, localDate, mealIngredients, weekBounds } from './planning.ts';
 
 /** Kitchen basics that are assumed to be on hand: they never block cooking and are not taken out of the pantry. */
 export const STAPLES = new Set(['olive-oil', 'vegetable-oil', 'black-pepper', 'salt', 'water']);
@@ -60,7 +60,8 @@ export function prepDateFor(data: AppData, date = localDate()) {
   const start = weekStartOf(date);
   const override = data.prepOverrides?.[start];
   if (override) return override;
-  const d = noon(start); d.setDate(d.getDate() + (data.household.prepDay ?? 0));
+  // prepDay is a weekday (0 = Sunday); find that weekday within the week, which may not start on Sunday.
+  const d = noon(start); d.setDate(d.getDate() + (((data.household.prepDay ?? 0) - getFirstWeekday() + 7) % 7));
   return localDate(d);
 }
 

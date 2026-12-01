@@ -3,6 +3,7 @@ import { initialData } from '@/fixtures/initial-data';
 import type { AppData, Change } from '@/models/domain';
 import { createRepository } from '@/services/repository';
 import { storage } from '@/services/storage';
+import { firstWeekdayOf, setFirstWeekday } from '@/services/planning';
 
 const repository = createRepository(storage);
 interface AppState {
@@ -17,6 +18,8 @@ export function AppProvider({ children }: PropsWithChildren) {
   const [error, setError] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  // Weeks start on the weekday the plan starts on; everything that works out a week reads this.
+  setFirstWeekday(firstWeekdayOf(data.planStart));
   const current = useRef(data);
   const locked = useRef(false);
   useEffect(() => {

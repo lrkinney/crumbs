@@ -114,9 +114,17 @@ export function planEstimate(data: AppData) {
   return data.meals.reduce((sum, m) => { const r = findRecipe(m.recipeId); return sum + (r?.estimateMinor != null ? Math.round(r.estimateMinor * m.servings * (m.portionFactor ?? 1) / r.baseServings) : 0); }, 0);
 }
 
-/** Sunday-to-Saturday week (local dates) that contains `date`. */
-export function weekBounds(date: string) {
-  const start = new Date(`${date}T12:00:00`); start.setDate(start.getDate() - start.getDay());
+/**
+ * The weekday (0 = Sunday) a week starts on. It follows the day the plan starts on, so a plan that starts on Tuesday runs Tuesday to Monday everywhere:
+ * the calendar, the weekly budget, prep day and the "week is planned" prompt. The app sets it whenever the plan start changes.
+ */
+let firstWeekday = 0;
+export const setFirstWeekday = (day: number) => { firstWeekday = Number.isInteger(day) && day >= 0 && day <= 6 ? day : 0; };
+export const getFirstWeekday = () => firstWeekday;
+export const firstWeekdayOf = (planStart?: string) => planStart ? new Date(`${planStart}T12:00:00`).getDay() : 0;
+/** Seven-day week (local dates) that contains `date`, starting on the plan's first weekday. */
+export function weekBounds(date: string, first = firstWeekday) {
+  const start = new Date(`${date}T12:00:00`); start.setDate(start.getDate() - ((start.getDay() - first + 7) % 7));
   const end = new Date(start); end.setDate(end.getDate() + 6);
   return { start: localDate(start), end: localDate(end) };
 }
