@@ -6,6 +6,7 @@ import Animated, { Easing, cancelAnimation, useAnimatedStyle, useSharedValue, wi
 import { AppScreen } from '@/components/app-screen';
 import { FoodImage } from '@/components/food-image';
 import { stepPhotos } from '@/features/cook/step-photos.generated';
+import { Celebration } from '@/features/cook/celebration';
 import { StepVisual, Tag, layoutOf, stepTags } from '@/features/cook/step-visual';
 import { Button, Dialog, Icon, IconButton, Row, Stack, Text } from '@/components/ui';
 import { budgetColors } from '@/components/ui/budget-breakdown';
@@ -32,14 +33,15 @@ export function CookFlow() {
   const { data } = useApp();
   const meal = data.meals.find(m => m.id === mealId);
   const recipe = meal ? findRecipe(meal.recipeId) : undefined;
-  const [stage, setStage] = useState<'check' | 'steps' | 'finish'>(() => meal && missingFor(data, meal).length ? 'check' : 'steps');
+  const [stage, setStage] = useState<'check' | 'steps' | 'celebrate' | 'finish'>(() => meal && missingFor(data, meal).length ? 'check' : 'steps');
   const [swapFor, setSwapFor] = useState<string | null>(null);
   if (!meal || !recipe) return <AppScreen title="Meal unavailable"><Button label="Back to Cook" onPress={() => router.replace('/cook')} /></AppScreen>;
   if (meal.status === 'cooked') return <AppScreen title="Cooked" subtitle="Good food. Fewer crumbs."><Text muted>{recipePresentation[recipe.id]?.title ?? recipe.title} is marked as cooked.</Text><Button label="Back to Cook" onPress={() => router.replace('/cook')} /></AppScreen>;
   const swapSheet = <SwapSheet meal={meal} recipe={recipe} foodId={swapFor} onClose={() => setSwapFor(null)} />;
   if (stage === 'check') return <><MissingCheck meal={meal} recipe={recipe} onSwap={setSwapFor} onProceed={() => setStage('steps')} />{swapSheet}</>;
+  if (stage === 'celebrate') return <Celebration meal={meal} recipe={recipe} onContinue={() => setStage('finish')} />;
   if (stage === 'finish') return <FinishSummary meal={meal} recipe={recipe} onBack={() => setStage('steps')} />;
-  return <><Steps meal={meal} recipe={recipe} onSwap={setSwapFor} onFinish={() => setStage('finish')} />{swapSheet}</>;
+  return <><Steps meal={meal} recipe={recipe} onSwap={setSwapFor} onFinish={() => setStage('celebrate')} />{swapSheet}</>;
 }
 
 /** Before starting: which ingredients the pantry is short of, with a way back, a way on, and swaps. */
