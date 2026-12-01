@@ -9,6 +9,7 @@ import { layout, recipeTileWidth } from '@/theme/layout';
 import { money } from '@/services/planning';
 import { warningText } from '@/components/budget-dock';
 import { recipePresentation } from '@/fixtures/recipe-presentation';
+import { generatedPlates } from './recipe-plates.generated';
 
 /** Onboarding collage only: it positions these original exports by hand. */
 export const recipeImages = {
@@ -39,7 +40,7 @@ export function emptyPlate(kind: 'hero' | 'tile' = 'hero') {
   return plates[kind].placeholder;
 }
 export function recipePlate(recipe: Recipe, kind: 'hero' | 'tile' = 'hero') {
-  return plates[kind][recipe.image ?? 'placeholder'];
+  return generatedPlates[kind][recipe.id] ?? plates[kind][recipe.image ?? 'placeholder'];
 }
 export function RecipeImage({ recipe, large, size, compact }: { recipe: Recipe; large?: boolean; size?: number; compact?: boolean }) {
   return <View style={{ alignItems: 'center', width: compact ? size : '100%' }}><Image source={recipePlate(recipe)} style={{ width: size ?? (large ? layout.heroPlate : layout.journeyPlate), aspectRatio: 1, maxWidth: '100%' }}

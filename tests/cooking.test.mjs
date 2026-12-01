@@ -102,3 +102,10 @@ test('finishing takes the confirmed amounts out of the pantry and marks the meal
   assert.equal(d.pantry.find(p => p.foodId === 'chicken').amount, 250);
   assert.equal(d.meals[0].status, 'cooked');
 });
+
+test('every guided step without a clip or headline number has a photo shot, and every shot names a real step', async () => {
+  const { SHOTS } = await import('../scripts/lib/step-shots.mjs');
+  const wanted = [];
+  for (const guide of Object.values(cookGuides)) for (const step of guide.steps) if (!step.media && !step.fact) wanted.push(`${guide.recipeId}/${step.id}`);
+  assert.deepEqual(Object.keys(SHOTS).sort(), wanted.sort());
+});

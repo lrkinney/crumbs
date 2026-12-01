@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, { Easing, cancelAnimation, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { AppScreen } from '@/components/app-screen';
 import { FoodImage } from '@/components/food-image';
+import { stepPhotos } from '@/features/cook/step-photos.generated';
 import { StepVisual, Tag, layoutOf, stepTags } from '@/features/cook/step-visual';
 import { Button, Dialog, Icon, IconButton, Row, Stack, Text } from '@/components/ui';
 import { budgetColors } from '@/components/ui/budget-breakdown';
@@ -192,10 +193,10 @@ function StepPage({ step, meal, recipe, prepped, authored, timers, onSwap }: { s
   const [detail, setDetail] = useState<string | null>(null);
   const open = uses.find(u => u.foodId === detail);
   return <ScrollView contentContainerStyle={{ width: '100%', maxWidth: layout.canvasWidth, alignSelf: 'center', padding: space.gutter, paddingBottom: space.xxl, gap: space.lg }}>
-    <StepVisual step={step} ids={uses.map(u => u.trackId ?? u.foodId)} />
+    <StepVisual step={step} ids={uses.map(u => u.trackId ?? u.foodId)} photo={stepPhotos[`${recipe.id}/${step.id}`]} />
     {prepped ? <Row style={{ gap: space.xs }}><Icon name="check" size={18} color={colors.brand} /><Text role="label" style={{ color: colors.brand }}>Done on prep day</Text></Row> : null}
     <Stack gap={space.sm}>
-      {layoutOf(step) === 'fact' ? null : <Text role="title" accessibilityRole="header">{step.title}</Text>}
+      {layoutOf(step, stepPhotos[`${recipe.id}/${step.id}`]) === 'fact' ? null : <Text role="title" accessibilityRole="header">{step.title}</Text>}
       {stepTags(step).length ? <Row style={{ gap: space.xs, flexWrap: 'wrap' }}>{stepTags(step).map(tag => <Tag key={tag}>{tag}</Tag>)}</Row> : null}
       <Text style={{ ...typography.body, fontSize: 18, lineHeight: 27, color: colors.ink }}>{stepText(step, recipe, meal)}</Text>
       {!authored ? <Text role="caption" muted>Detailed steps for this recipe are on the way.</Text> : null}
