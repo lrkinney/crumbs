@@ -163,27 +163,32 @@ export function SectionHeading({ title, action }: { title: string; action?: Reac
 export function EmptyState({ title, description, action }: { title: string; description: string; action?: ReactNode }) {
   return <Card><Icon name="layers" size={token('component.icon.size.xlarge')} /><Text role="card">{title}</Text><Text muted>{description}</Text>{action}</Card>;
 }
-export function Screen({ children, title, subtitle, back, headerAction, footer, scroll = true, footerSafeArea = true, contentStyle, header, pinned, footerContentStyle, largeTitle }: PropsWithChildren<{
-  title?: string; subtitle?: string; back?: () => void; headerAction?: ReactNode; footer?: ReactNode; scroll?: boolean; footerSafeArea?: boolean; pinned?: ReactNode;
+export function Screen({ children, title, subtitle, back, headerAction, footer, scroll = true, footerSafeArea = true, contentStyle, header, floating, footerContentStyle, largeTitle }: PropsWithChildren<{
+  title?: string; subtitle?: string; back?: () => void; headerAction?: ReactNode; footer?: ReactNode; scroll?: boolean; footerSafeArea?: boolean; floating?: { left?: ReactNode; right?: ReactNode };
   contentStyle?: StyleProp<ViewStyle>; header?: ReactNode; footerContentStyle?: StyleProp<ViewStyle>; largeTitle?: boolean;
 }>) {
   const owner = useScrollOwner();
   const scrollRef = owner.ref;
-  // The back button and any header action stay pinned at the top while the rest scrolls underneath.
-  const pinnedRow = pinned ?? (back || headerAction ? <Row style={{ justifyContent: 'space-between' }}>{back ? <IconButton name="back" label="Go back" onPress={back} /> : <View />}{headerAction}</Row> : null);
-  const content = <View style={[styles.content, pinnedRow ? { paddingTop: space.md } : null, contentStyle]}>
+  // Only the buttons (back, and an action such as share) stay in view while scrolling; they float over the content with no fill.
+  // The caller's own header row (title, profile link) scrolls with the page. Without a `floating` prop the buttons come from back/headerAction.
+  const ownButtons = !floating && (back || headerAction);
+  const buttons = floating ?? (ownButtons ? { left: back ? <IconButton name="back" label="Go back" onPress={back} /> : undefined, right: headerAction } : undefined);
+  const content = <View style={[styles.content, contentStyle]}>
+    {ownButtons ? <View style={{ minHeight: token('component.control.min-height') }} /> : null}
     {header}
     {title ? <Stack gap={space.xs}><Text role={largeTitle ? 'display' : 'title'} accessibilityRole="header">{title}</Text>{subtitle ? <Text muted>{subtitle}</Text> : null}</Stack> : null}
     {children}
   </View>;
   return <KeyboardAvoidingView style={styles.safe} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
     <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
-      {pinnedRow ? <View style={{ width: '100%', alignItems: 'center', backgroundColor: colors.canvas, zIndex: 2 }}>
-        <View style={{ width: '100%', maxWidth: layout.canvasWidth, paddingHorizontal: space.gutter, paddingTop: layout.headerTop }}>{pinnedRow}</View>
-      </View> : null}
       {scroll ? <KeyboardScrollContext.Provider value={scrollRef}><FocusScrollContext.Provider value={owner.api}>
         <ScrollView ref={scrollRef} keyboardShouldPersistTaps="handled" {...owner.handlers} contentContainerStyle={[styles.scroll, { paddingBottom: space.xxl * 3 + owner.extra }]}>{content}</ScrollView>
       </FocusScrollContext.Provider></KeyboardScrollContext.Provider> : content}
+      {buttons && (buttons.left || buttons.right) ? <SafeAreaView edges={['top']} pointerEvents="box-none" style={{ position: 'absolute', top: 0, left: 0, right: 0, alignItems: 'center', zIndex: 2 }}>
+        <View pointerEvents="box-none" style={{ width: '100%', maxWidth: layout.canvasWidth, paddingHorizontal: space.gutter, paddingTop: layout.headerTop, flexDirection: 'row', justifyContent: 'space-between' }}>
+          <View pointerEvents="box-none">{buttons.left}</View><View pointerEvents="box-none">{buttons.right}</View>
+        </View>
+      </SafeAreaView> : null}
       {footer ? <SafeAreaView edges={footerSafeArea ? ['bottom'] : []} style={styles.footer}><View style={[styles.footerInner, footerContentStyle]}>{footer}</View></SafeAreaView> : null}
     </SafeAreaView>
   </KeyboardAvoidingView>;

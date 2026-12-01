@@ -18,9 +18,12 @@ export function AppScreen({ title, subtitle, children, back = true, largeTitle, 
   footer?: ReactNode; headerLeft?: ReactNode; footerSafeArea?: boolean;
   navigation?: 'index' | 'plan' | 'shop' | 'cook' | 'pantry';
 }>) {
+  const backButton = <IconButton name="back" label="Go back" onPress={() => router.canGoBack() ? router.back() : router.replace('/')} />;
   return <View style={{ flex: 1 }}><Screen footer={footer} footerSafeArea={footerSafeArea} contentStyle={{ gap: bodyGap }}
-    pinned={<Row style={styles.header}>{headerLeft ?? (back ? <IconButton name="back" label="Go back" onPress={() => router.canGoBack() ? router.back() : router.replace('/')} /> : <View />)}<ProfileLink /></Row>}
+    floating={back && !headerLeft ? { left: backButton } : {}}
     header={<Stack gap={layout.headerTitleGap}>
+      {/* The profile link scrolls with the page. Where the back button floats, an empty slot keeps its place in the row. */}
+      <Row style={styles.header}>{headerLeft ?? <View style={{ minWidth: token('component.control.min-height'), minHeight: token('component.control.min-height') }} />}<ProfileLink /></Row>
       {title ? <Stack gap={layout.subtitleGap}><Text role={titleRole ?? (largeTitle ? 'display' : 'title')} accessibilityRole="header">{title}</Text>{subtitle ? <Text muted>{subtitle}</Text> : null}</Stack> : null}
     </Stack>}>
     {children}
