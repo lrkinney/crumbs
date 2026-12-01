@@ -120,3 +120,71 @@ test('shared ingredients count the other planned recipes that use them', async (
   assert.equal(sharedIngredientCounts(d, 'tofu-piccata').garlic, 2, 'both planned recipes use garlic');
   assert.deepEqual(sharedIngredientCounts(initialData(), 'tofu-piccata'), {}, 'nothing planned, nothing shared');
 });
+
+test('avoided ingredients are matched by food for the named choices and by name for typed ones', async () => {
+  const { restrictionsIn, restrictionLabel } = await import('../src/services/restrictions.ts');
+  const { allergenFoods } = await import('../src/fixtures/allergens.ts');
+  const catalog = JSON.parse(readFileSync(new URL('../data/ingredients.json', import.meta.url), 'utf8')).map(i => i.foodId);
+  for (const [group, foods] of Object.entries(allergenFoods)) for (const id of foods) assert.ok(catalog.includes(id), `${group}: ${id} is not a real food`);
+  const tofu = findRecipe('tofu-piccata'), souvlaki = findRecipe('chicken-souvlaki');
+  assert.deepEqual(restrictionsIn(tofu, ['Soy']).map(h => h.avoided), ['Soy']);
+  assert.deepEqual(restrictionsIn(tofu, ['Peanuts']), []);
+  assert.ok(restrictionsIn(souvlaki, ['Milk']).some(h => h.ingredients.includes('Feta')));
+  assert.equal(restrictionsIn(souvlaki, ['cucumber']).length, 1, 'typed names match ingredient names');
+  assert.deepEqual(restrictionsIn(souvlaki, ['x']), [], 'one-letter names never match');
+  assert.equal(restrictionLabel([{ avoided: 'Soy', ingredients: [] }, { avoided: 'Wheat', ingredients: [] }, { avoided: 'Milk', ingredients: [] }]), 'Contains soy, wheat and milk');
+});
+
+test('nutrition goals turn into per-serving limits, and recipes are checked against them', async () => {
+  const { goalLimits, withinNutrition } = await import('../src/services/nutrition-filter.ts');
+  assert.equal(goalLimits({}), null);
+  assert.deepEqual(goalLimits({ nutritionGoals: ['Higher protein'] }), { minProtein: 25, maxCalories: undefined });
+  assert.deepEqual(goalLimits({ nutritionGoals: ['Balanced meals'], nutritionTargets: { calories: 2000, protein: 120 } }), { minProtein: 40, maxCalories: 770 });
+  assert.equal(withinNutrition({ nutrition: { calories: 500, proteinG: 30 } }, { minProtein: 30, maxCalories: 600 }), true);
+  assert.equal(withinNutrition({ nutrition: { calories: 700, proteinG: 30 } }, { maxCalories: 600 }), false);
+  assert.equal(withinNutrition({ nutrition: { calories: 500, proteinG: null } }, { minProtein: 20 }), false, 'unknown protein does not match a protein minimum');
+  assert.equal(withinNutrition({ nutrition: { calories: 500, proteinG: null } }, {}), true);
+});
+
+test('every ingredient role names a real food', () => {
+  return import('../src/fixtures/ingredient-roles.ts').then(({ ingredientRoles, ingredientRole }) => {
+    const catalog = JSON.parse(readFileSync(new URL('../data/ingredients.json', import.meta.url), 'utf8'));
+    const ids = new Set(catalog.map(i => i.foodId));
+    for (const id of Object.keys(ingredientRoles)) assert.ok(ids.has(id), `${id} is not a real food`);
+    for (const i of catalog) assert.ok(ingredientRole(i.foodId, i.aisle).length > 10);
+  });
+});
+
+test('swaps change what goes on the shopping list', async () => {
+  const { shoppingList } = await import('../src/services/planning.ts');
+  const d = initialData(); d.pantry = [];
+  d.meals = [meal('a', 'honey-sriracha-chicken', '2026-12-01', { swaps: { chicken: { label: 'Firm tofu', foodId: 'tofu' }, honey: { label: 'Date syrup' } } })];
+  const list = shoppingList(d);
+  assert.ok(!list.some(i => i.foodId === 'chicken'), 'the swapped-out food is not bought');
+  const tofu = list.find(i => i.foodId === 'tofu');
+  assert.ok(tofu && tofu.label === 'Firm tofu' && tofu.aisle === 'Protein');
+  const syrup = list.find(i => i.label === 'Date syrup');
+  assert.ok(syrup && syrup.foodId === 'custom-date-syrup' && syrup.aisle === 'Other' && syrup.unit === 'ml', 'a typed swap keeps the original amount and unit');
+  const plain = shoppingList({ ...d, meals: [{ ...d.meals[0], swaps: undefined }] });
+  assert.ok(plain.some(i => i.foodId === 'chicken'));
+});
+
+test('sales lower a recipe\'s cost only for the sale ingredients, and only until they end', async () => {
+  const { recipeCostMinor, weekBudgetStatus } = await import('../src/services/planning.ts');
+  const { recipeSavingsMinor, demoFlyer, saleItemsIn } = await import('../src/services/sales.ts');
+  const recipe = findRecipe('honey-sriracha-chicken');
+  const sales = { store: 'Test', validThrough: '2026-12-05', items: [{ foodId: 'chicken', label: 'Chicken Breast', percentOff: 50 }] };
+  // 300 g of chicken for 2 servings (a base recipe serves 2): 2.99 per 454 g, half off
+  const saving = recipeSavingsMinor(recipe, 2, 1, sales, '2026-12-02');
+  assert.equal(saving, Math.round(2.99 * 300 / 454 * 0.5 * 100));
+  assert.equal(recipeCostMinor(recipe, 2, 1, sales, '2026-12-02'), recipeCostMinor(recipe, 2, 1) - saving);
+  assert.equal(recipeSavingsMinor(recipe, 2, 1, sales, '2026-12-06'), 0, 'expired sales save nothing');
+  assert.equal(recipeSavingsMinor(findRecipe('tofu-piccata'), 2, 1, sales, '2026-12-02'), 0, 'no chicken, no saving');
+  assert.deepEqual(saleItemsIn(recipe, sales, '2026-12-02').map(i => i.foodId), ['chicken']);
+  const d = initialData(); d.meals = [meal('a', 'honey-sriracha-chicken', '2026-12-02')];
+  const without = weekBudgetStatus(d, '2026-12-02').plannedMinor;
+  assert.equal(weekBudgetStatus({ ...d, sales }, '2026-12-02').plannedMinor, without - recipeSavingsMinor(recipe, 2, 1, sales, '2026-12-02'));
+  assert.doesNotThrow(() => parseData(JSON.stringify({ ...d, sales })));
+  assert.throws(() => parseData(JSON.stringify({ ...d, sales: { ...sales, items: [{ foodId: 'chicken', label: 'x', percentOff: 120 }] } })));
+  const flyer = demoFlyer('2026-12-05'); assert.ok(flyer.items.length >= 8 && flyer.items.every(i => i.label && i.percentOff > 0));
+});

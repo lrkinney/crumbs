@@ -1,10 +1,12 @@
 import { PlanCalendar } from './plan-calendar';
+import { PlanRecap } from './plan-recap';
 import { useEffect, useState } from 'react';
 import { Pressable } from 'react-native';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Button, Card, Dialog, Icon, Row, Stack, Text } from '@/components/ui';
-import { AppScreen, FeatureRow } from '@/components/app-screen';
+import { Button, Dialog, Row, Stack, Text } from '@/components/ui';
+import { AppScreen, SettingsRow } from '@/components/app-screen';
+import { salesActive } from '@/services/sales';
 import { findRecipe } from '@/fixtures/recipes';
 import { recipePresentation } from '@/fixtures/recipe-presentation';
 import type { Meal } from '@/models/domain';
@@ -12,7 +14,7 @@ import { useApp } from '@/state/app-state';
 import { localDate } from '@/services/planning';
 import { AddToPlan } from './add-to-plan';
 import { recipePlate } from '@/features/recipes/recipe-card';
-import { colors, space, token } from '@/theme';
+import { space, token } from '@/theme';
 
 export function PlanScreen() {
   const { data, change, busy, error } = useApp();
@@ -24,18 +26,7 @@ export function PlanScreen() {
   const [date, setDate] = useState(data.planStart ?? localDate());
   useEffect(() => { setDate(requestedDate && /^\d{4}-\d{2}-\d{2}$/.test(requestedDate) ? requestedDate : data.planStart ?? localDate()); }, [data.planStart, requestedDate]);
   const editingRecipe = editing ? findRecipe(editing.recipeId) : undefined;
-  if (!data.meals.length) return <AppScreen title="Plan" subtitle="A little planning. More time for you." back={false} largeTitle bodyGap={space.lg}>
-    <Card style={{ backgroundColor: colors.subtle, padding: space.gutter, gap: space.gutter }}>
-      <Row><Icon name="planSelected" color={colors.brand} /><Text role="label">This week</Text></Row>
-      <Stack gap={space.xs}><Text role="section">Your next plan starts here</Text><Text muted>Pick meals you’ll enjoy. Share ingredients, use what you have and keep groceries within your budget.</Text></Stack>
-      <Button label="Create a plan" style={{ minHeight: token('component.button.height.large') }} onPress={() => router.push('/plan-setup')} />
-    </Card>
-    <Stack gap={space.md}><Text role="section">Make your week go further</Text>
-      <FeatureRow icon="dollar" title="Keep groceries on budget" description="Choose recipes around your budget and optional local sales." />
-      <FeatureRow icon="pantry" title="Use more of what you have" description="Share ingredients across meals to save prep and reduce waste." />
-      <FeatureRow icon="cook" title="Keep meals varied" description="Mix familiar favourites with something new this week." />
-    </Stack>
-  </AppScreen>;
+  if (!data.meals.length) return <PlanRecap />;
   const onDate = data.meals.filter(m => m.date === date);
   return <AppScreen title="Current Plan" largeTitle back={false} bodyGap={space.md}>
     <PlanCalendar date={date} onChange={setDate} weekOf={date} />
@@ -51,6 +42,7 @@ export function PlanScreen() {
         <Button label="Browse recipes" onPress={() => router.push('/recipes')} />
         <Button label="Review week & groceries" onPress={() => router.navigate('/shop')} />
       </Stack>
+      <SettingsRow last title="Weekly sales" value={salesActive(data.sales, localDate()) ? `${data.sales!.store} · ${data.sales!.items.length} on sale` : 'Add a store flyer'} onPress={() => router.push('/sales')} />
     </Stack>
     <Dialog visible={!!menuMeal} title={menuMeal ? recipePresentation[menuMeal.recipeId]?.title ?? findRecipe(menuMeal.recipeId)?.title ?? 'Meal options' : 'Meal options'} onClose={() => setMenuMeal(null)}>
       {menuMeal ? <Stack gap={space.xs}>

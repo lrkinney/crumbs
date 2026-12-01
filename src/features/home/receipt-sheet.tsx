@@ -78,10 +78,10 @@ export function ReceiptSheet({ visible, onClose }: { visible: boolean; onClose: 
     for (const meal of meals) {
       const recipe = findRecipe(meal.recipeId);
       if (!recipe) continue;
-      running += mealCostMinor(meal);
+      running += mealCostMinor(meal, data.sales);
       lines.push(<Line key={meal.id} label={label} recipe={recipe} name={recipePresentation[recipe.id]?.title ?? recipe.title}
         detail={`${meal.status === 'cooked' ? 'cooked' : day.date === today ? 'today' : 'planned'} · ${meal.servings} ${meal.servings === 1 ? 'serving' : 'servings'}`}
-        price={recipe.estimateMinor == null ? '—' : money(mealCostMinor(meal))} running={money(running)} over={running > budget} />);
+        price={recipe.estimateMinor == null ? '—' : money(mealCostMinor(meal, data.sales))} running={money(running)} over={running > budget} />);
     }
   }
   const over = running > budget;

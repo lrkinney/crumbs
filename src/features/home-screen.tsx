@@ -58,7 +58,7 @@ export function HomeScreen() {
     ? <Button label={date === today && meal.status === 'planned' ? 'Begin Cooking' : 'Review Plan'} style={{ minHeight: token('component.button.height.large') }}
         onPress={() => date === today && meal.status === 'planned' ? router.push({ pathname: '/cook/[mealId]', params: { mealId: meal.id } }) : router.navigate({ pathname: '/plan', params: { date } })} />
     : planned.length ? <Button label="Browse recipes" variant="secondary" style={{ minHeight: token('component.button.height.large') }} onPress={() => router.push('/recipes')} />
-    : <Button label="Plan your week" style={{ minHeight: token('component.button.height.large') }} onPress={() => router.push('/plan-setup')} />;
+    : <Button label="Plan your week" style={{ minHeight: token('component.button.height.large') }} onPress={() => router.navigate('/plan')} />;
   return <AppScreen title="" back={false} bodyGap={space.xl}
     headerLeft={<View style={{ flex: 1, paddingRight: space.sm }}><Text role="card" numberOfLines={1}>{greeting}</Text></View>}>
     <Stack gap={space.lg}>

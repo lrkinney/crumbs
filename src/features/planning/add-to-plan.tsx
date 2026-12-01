@@ -5,10 +5,11 @@ import { BudgetImpact, warningText } from '@/components/budget-dock';
 import { PlanCalendar } from './plan-calendar';
 import { useState } from 'react';
 import { router } from 'expo-router';
+import { clearDraftSwaps, useDraftSwaps } from '@/state/draft-swaps';
 import { Button, Dialog, Row, Stack, Stepper, Text } from '@/components/ui';
 import type { Meal, Recipe } from '@/models/domain';
 import { useApp } from '@/state/app-state';
-import { addMeal, householdPortionFactor, localDate, dateLabel, money, recipeCostMinor, weekBudgetStatus } from '@/services/planning';
+import { addMeal, householdPortionFactor, localDate, dateLabel, money, recipeCostMinor, weekBounds, weekBudgetStatus } from '@/services/planning';
 import { space, token } from '@/theme';
 import { recipePresentation } from '@/fixtures/recipe-presentation';
 
@@ -17,27 +18,35 @@ export function AddToPlan({ recipe, onClose, meal, servings: initialServings }: 
   const [servings, setServings] = useState(initialServings ?? meal?.servings ?? data.household.size);
   const [date, setDate] = useState(meal?.date ?? '');
   const [saved, setSaved] = useState(false);
+  const draftSwaps = useDraftSwaps(recipe.id);
   const [overviewOpen, setOverviewOpen] = useState(true);
+  // Once the week has as many dinners as the Dinners goal, the confirmation turns into a nudge to go and shop.
+  const goal = data.household.mealTarget ?? 7;
+  const week = date ? weekBounds(date) : null;
+  const plannedThisWeek = week ? data.meals.filter(m => m.status === 'planned' && m.date >= week.start && m.date <= week.end).length : 0;
+  const weekDone = saved && !meal && plannedThisWeek >= goal;
   const plannedOnDay = data.meals.filter(planned => planned.date === date && planned.status === 'planned');
   // What this meal does to that week's budget, and a cheaper recipe that still fits when it would go over.
   const factor = householdPortionFactor(data.household);
-  const add = recipeCostMinor(recipe, servings, factor);
+  const when = date || localDate();
+  const add = recipeCostMinor(recipe, servings, factor, data.sales, when);
   const status = date && recipe.estimateMinor != null ? weekBudgetStatus(data, date, meal?.id) : null;
   const after = status ? status.leftMinor - add : 0;
   const over = !!status && add > 0 && after < 0;
-  const cheaper = over && status ? recipes.filter(r => r.id !== recipe.id && r.estimateMinor != null && recipeCostMinor(r, servings, factor) < add && recipeCostMinor(r, servings, factor) <= status.leftMinor)
-    .sort((a, b) => recipeCostMinor(b, servings, factor) - recipeCostMinor(a, servings, factor))[0] : undefined;
+  const cheaper = over && status ? recipes.filter(r => r.id !== recipe.id && r.estimateMinor != null && recipeCostMinor(r, servings, factor, data.sales, when) < add && recipeCostMinor(r, servings, factor, data.sales, when) <= status.leftMinor)
+    .sort((a, b) => recipeCostMinor(b, servings, factor, data.sales, when) - recipeCostMinor(a, servings, factor, data.sales, when))[0] : undefined;
   const submit = async () => {
     if (!date || busy) return;
     const ok = await change(current => meal
       ? { ...current, meals: current.meals.map(m => m.id === meal.id ? { ...m, servings, date } : m) }
-      : addMeal(current, { id: `meal-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, recipeId: recipe.id, date, servings, status: 'planned', portionFactor: householdPortionFactor(current.household) }));
-    if (ok) setSaved(true);
+      : addMeal(current, { id: `meal-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, recipeId: recipe.id, date, servings, status: 'planned', portionFactor: householdPortionFactor(current.household), ...(Object.keys(draftSwaps).length ? { swaps: draftSwaps } : {}) }));
+    if (ok) { if (!meal) clearDraftSwaps(recipe.id); setSaved(true); }
   };
-  return <Dialog title={saved ? `${recipePresentation[recipe.id]?.title ?? recipe.title} added to your plan!` : meal ? 'Edit your meal' : 'Which day should we add it to?'} visible onClose={onClose}>
-    {saved ? <Stack gap={space.xl}><Text muted>Added to {dateLabel(date)}. Keep browsing or view your plan.</Text>
-      <Row style={{ gap: space.lg }}><Button label="Keep Browsing" style={{ flex: 1, minHeight: token('component.button.height.large') }} onPress={() => { onClose(); router.replace('/recipes'); }} testID="keep-browsing" />
-        <Button label="Go to Plan" style={{ flex: 1, minHeight: token('component.button.height.large') }} onPress={() => { onClose(); router.navigate({ pathname: '/plan', params: { date } }); }} /></Row>
+  return <Dialog title={weekDone ? 'Your week is planned!' : saved ? `${recipePresentation[recipe.id]?.title ?? recipe.title} added to your plan!` : meal ? 'Edit your meal' : 'Which day should we add it to?'} visible onClose={onClose}>
+    {saved ? <Stack gap={space.xl}><Text muted>{weekDone ? `That’s ${plannedThisWeek} ${plannedThisWeek === 1 ? 'dinner' : 'dinners'}, your goal for the week. Ready to see what you need to buy?` : `Added to ${dateLabel(date)}. ${meal ? 'Keep browsing or view your plan.' : `${plannedThisWeek} of ${goal} dinners planned this week.`}`}</Text>
+      <Row style={{ gap: space.lg }}><Button label="Keep Browsing" variant={weekDone ? 'secondary' : 'primary'} style={{ flex: 1, minHeight: token('component.button.height.large') }} onPress={() => { onClose(); router.replace('/recipes'); }} testID="keep-browsing" />
+        {weekDone ? <Button label="Go to list" style={{ flex: 1, minHeight: token('component.button.height.large') }} onPress={() => { onClose(); router.navigate('/shop'); }} testID="go-to-list" />
+          : <Button label="Go to Plan" style={{ flex: 1, minHeight: token('component.button.height.large') }} onPress={() => { onClose(); router.navigate({ pathname: '/plan', params: { date } }); }} />}</Row>
     </Stack> : <Stack>
       <Text role="card">{recipe.title}</Text><Text muted>Choose a day. You can change this later.</Text>
       <PlanCalendar date={date} onChange={value => { setDate(value); setOverviewOpen(true); }} weekOf={meal?.date ?? data.planStart ?? localDate()} disabled={busy} />
@@ -64,7 +73,7 @@ export function AddToPlan({ recipe, onClose, meal, servings: initialServings }: 
           <Stack gap={space.xxs}><Text role="small" muted>A cheaper idea that still fits</Text>
             <Row style={{ gap: space.xs }}><RecipeImage recipe={cheaper} size={token('foundation.space.48')} compact />
               <Stack gap={0} style={{ flex: 1 }}><Text role="body-strong">{recipePresentation[cheaper.id]?.title ?? cheaper.title}</Text>
-                <Text role="small" muted>{money(recipeCostMinor(cheaper, servings, factor))} · leaves {money(status.leftMinor - recipeCostMinor(cheaper, servings, factor))}</Text></Stack></Row></Stack>
+                <Text role="small" muted>{money(recipeCostMinor(cheaper, servings, factor, data.sales, when))} · leaves {money(status.leftMinor - recipeCostMinor(cheaper, servings, factor))}</Text></Stack></Row></Stack>
         </Pressable> : null}
       </Stack> : null}
       {error ? <Text accessibilityRole="alert">{error}</Text> : null}

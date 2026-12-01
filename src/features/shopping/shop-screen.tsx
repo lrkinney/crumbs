@@ -22,7 +22,7 @@ export function ShopScreen() {
     {items.length ? <Text muted>{items.length} ingredients · {bought} checked</Text> : <Stack gap={space.md}>
       <Text role="section">{data.meals.some(m => m.status === 'planned') ? 'You’re stocked for your plan' : 'Nothing on your list yet'}</Text>
       <Text muted>{data.meals.some(m => m.status === 'planned') ? 'Your pantry covers the ingredients in your plan.' : 'Add a recipe to your plan and its ingredients will appear here, grouped for your grocery trip.'}</Text>
-      <Button label={data.meals.some(m => m.status === 'planned') ? 'Start cooking' : 'Create a plan'} onPress={() => router.push(data.meals.some(m => m.status === 'planned') ? '/cook' : '/plan-setup')} />
+      <Button label={data.meals.some(m => m.status === 'planned') ? 'Start cooking' : 'Create a plan'} onPress={() => router.push(data.meals.some(m => m.status === 'planned') ? '/cook' : '/plan')} />
     </Stack>}
     {error ? <Text accessibilityRole="alert">{error}</Text> : null}
     {aisles.map(aisle => <Stack key={aisle} gap={space.xs}><Text role="body-strong">{aisle}</Text>

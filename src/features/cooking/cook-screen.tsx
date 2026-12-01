@@ -23,7 +23,7 @@ export function CookScreen() {
       {recipe && meal ? <><RecipeImage recipe={recipe} /><InfoCard title={recipePresentation[recipe.id]?.title ?? recipe.title} description={`${recipe.minutes} min · ${meal.servings} servings`} meta={`${dateLabel(meal.date)} dinner`} />
         <SettingsRow title="Prep for more than one meal" description="Group shared ingredients before the week starts" onPress={() => router.push('/prep')} />
         <SettingsRow title="Choose another planned meal" description="See your current plan" onPress={() => router.navigate('/plan')} />
-      </> : <><InfoCard title="Nothing to cook yet" description="Choose meals for your plan and come back when you’re ready." /><SettingsRow title="Create your next plan" description="Start with a recipe you’ll enjoy" onPress={() => router.push('/plan-setup')} /></>}
+      </> : <><InfoCard title="Nothing to cook yet" description="Choose meals for your plan and come back when you’re ready." /><SettingsRow title="Create your next plan" description="Start with a recipe you’ll enjoy" onPress={() => router.navigate('/plan')} /></>}
     </Stack>
   </AppScreen>;
 }

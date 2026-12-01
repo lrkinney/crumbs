@@ -8,6 +8,8 @@ import { findRecipe } from '@/fixtures/recipes';
 import { recipePresentation } from '@/fixtures/recipe-presentation';
 import { useApp } from '@/state/app-state';
 import { money, sharedIngredientCounts } from '@/services/planning';
+import { restrictionLabel, restrictionsIn } from '@/services/restrictions';
+import { warningText } from '@/components/budget-dock';
 import { AddToPlan } from '@/features/planning/add-to-plan';
 import { colors, radius, shadow, space, token } from '@/theme';
 import { layout } from '@/theme/layout';
@@ -60,6 +62,7 @@ export function SheetDetailScreen() {
   const p = recipePresentation[recipe.id];
   const title = p?.title ?? recipe.title;
   const shared = sharedIngredientCounts(data, recipe.id);
+  const hits = restrictionsIn(recipe, data.household.avoidedIngredients ?? []);
   const g = (v: number | null | undefined) => v == null ? '—' : `${v}g`;
   const facts: { icon: IconName; value: string; label: string }[] = [
     { icon: 'whisk', value: p?.prep != null ? `${p.prep} mins` : '—', label: 'Prep Time' },
@@ -86,6 +89,7 @@ export function SheetDetailScreen() {
                 <Stack gap={space.xxs} style={{ alignItems: 'center' }}><Icon name={fact.icon} color={colors.muted} /><Text muted>{fact.value}</Text><Text role="caption" muted>{fact.label}</Text></Stack>
                 {i < facts.length - 1 ? <View style={styles.factDivider} /> : null}
               </View>)}</Row>
+              {hits.length ? <Text role="small" style={{ color: warningText, fontFamily: 'MatterSemibold' }}>{restrictionLabel(hits)} from your avoid list: {[...new Set(hits.flatMap(h => h.ingredients))].join(', ').toLowerCase()}.</Text> : null}
               <Pressable accessibilityRole="button" accessibilityLabel={`Show all ingredients for ${title}`} accessibilityHint="Opens the full ingredients list" testID="recipe-ingredients-widget"
                 onPress={() => router.push({ pathname: '/recipes/ingredients', params: { id: recipe.id, servings } })}>
                 <Stack gap={space.sm}><Row style={{ justifyContent: 'space-between' }}><Text role="body-strong">Ingredients</Text><Text role="caption" muted>Show all</Text></Row>

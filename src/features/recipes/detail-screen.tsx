@@ -1,8 +1,11 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { IngredientPhoto } from '@/components/food-image';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Button, Dialog, Icon, IconButton, Row, Screen, Stack, Text, type IconName } from '@/components/ui';
+import { Button, Chip, Dialog, Icon, IconButton, Row, Screen, Stack, Text, type IconName } from '@/components/ui';
+import { ingredientRole } from '@/fixtures/ingredient-roles';
+import { swaps as swapOptions } from '@/fixtures/swaps';
+import { setDraftSwap, useDraftSwaps } from '@/state/draft-swaps';
 import { findRecipe } from '@/fixtures/recipes';
 import { recipePresentation } from '@/fixtures/recipe-presentation';
 import type { Recipe } from '@/models/domain';
@@ -11,7 +14,7 @@ import { householdPortionFactor, localDate, money, recipeCostMinor, sharedIngred
 import { BudgetImpact } from '@/components/budget-dock';
 import { RecipeImage } from './recipe-card';
 import { AddToPlan } from '@/features/planning/add-to-plan';
-import { colors, space, token } from '@/theme';
+import { colors, radius, space, token, typography } from '@/theme';
 import { ingredientQuantity } from '@/services/quantities';
 import { layout } from '@/theme/layout';
 
@@ -24,7 +27,7 @@ export function ServingCounter({ value, onChange, disabled }: { value: number; o
 }
 export function RecipeActionBar({ recipe, servings, setServings, onSaved }: { recipe: Recipe; servings: number; setServings: (n: number) => void; onSaved: () => void }) {
   const { busy, data } = useApp();
-  const add = recipeCostMinor(recipe, servings, householdPortionFactor(data.household));
+  const add = recipeCostMinor(recipe, servings, householdPortionFactor(data.household), data.sales);
   // The budget follows you onto the recipe: what this meal adds to the week and what is left afterwards.
   return <Stack gap={space.md}>
     {recipe.estimateMinor != null ? <BudgetImpact status={weekBudgetStatus(data, localDate())} addMinor={add} compact /> : null}
@@ -83,17 +86,37 @@ export function IngredientsScreen() {
   const [servings, setServings] = useState(Math.max(1, Math.min(12, Number(initial) || data.household.size)));
   const [added, setAdded] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
+  const [typed, setTyped] = useState('');
+  const swaps = useDraftSwaps(id ?? '');
   if (!recipe) return <Screen title="Recipe unavailable"><Button label="Browse recipes" onPress={() => router.replace('/recipes')} /></Screen>;
   const shared = sharedIngredientCounts(data, recipe.id);
   const categories = [...new Set(recipe.ingredients.map(i => i.aisle))];
   const portionFactor = Number(factor) || householdPortionFactor(data.household);
+  const choose = (foodId: string, swap: { label: string; foodId?: string } | null) => { setDraftSwap(recipe.id, foodId, swap); setTyped(''); };
   return <Screen contentStyle={{ paddingTop: layout.recipeScreenTop }} back={() => router.back()} title="Ingredients" largeTitle footer={<RecipeActionBar recipe={recipe} servings={servings} setServings={setServings} onSaved={() => setAdded(true)} />}>
     <Text muted>Tap any ingredient to see what it does in the dish, or to swap it for something you’d rather use.</Text>
-    {categories.map(category => <Stack key={category}><Text role="body-strong">{category}</Text>{recipe.ingredients.filter(i => i.aisle === category).map(item => <Pressable key={item.foodId} accessibilityRole="button" onPress={() => setSelected(item.foodId)}><Row style={{ gap: space.md }}>
-      <IngredientPhoto foodId={item.foodId} overlap={shared[item.foodId]} /><Stack gap={0} style={{ flex: 1 }}><Text role="body-strong">{item.label}</Text>{item.preparation ? <Text role="caption">{item.preparation}</Text> : null}</Stack><Text muted style={item.preparation ? { alignSelf: 'flex-start' } : undefined}>{ingredientQuantity({ ...item, amount: item.amount * servings * portionFactor / recipe.baseServings })}</Text>
-    </Row></Pressable>)}</Stack>)}
+    {categories.map(category => <Stack key={category}><Text role="body-strong">{category}</Text>{recipe.ingredients.filter(i => i.aisle === category).map(item => {
+      const swap = swaps[item.foodId];
+      const open = selected === item.foodId;
+      return <View key={item.foodId}>
+        <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={`${swap?.label ?? item.label}. ${open ? 'Hide details' : 'Show details'}`} onPress={() => { setSelected(open ? null : item.foodId); setTyped(''); }}><Row style={{ gap: space.md }}>
+          <IngredientPhoto foodId={swap?.foodId ?? item.foodId} overlap={shared[item.foodId]} /><Stack gap={0} style={{ flex: 1 }}><Text role="body-strong">{swap?.label ?? item.label}</Text>{swap ? <Text role="caption" muted>instead of {item.label.toLowerCase()}</Text> : item.preparation ? <Text role="caption">{item.preparation}</Text> : null}</Stack><Text muted style={item.preparation ? { alignSelf: 'flex-start' } : undefined}>{ingredientQuantity({ ...item, amount: item.amount * servings * portionFactor / recipe.baseServings })}</Text>
+        </Row></Pressable>
+        {open ? <Stack gap={space.sm} style={{ paddingVertical: space.sm, paddingLeft: layout.ingredientPhoto + space.md }}>
+          <Text muted>{ingredientRole(item.foodId, item.aisle)}</Text>
+          <Text role="label">Swap for</Text>
+          <Row style={{ flexWrap: 'wrap' }}>{(swapOptions[item.foodId] ?? []).map(option => <Chip key={option.label} label={option.label} selected={swap?.label === option.label} onPress={() => choose(item.foodId, { label: option.label, ...(option.foodId ? { foodId: option.foodId } : {}) })} />)}</Row>
+          {(swapOptions[item.foodId] ?? []).some(option => swap?.label === option.label && option.note) ? <Text role="small" muted>{(swapOptions[item.foodId] ?? []).find(option => swap?.label === option.label)?.note}</Text> : null}
+          <Row style={{ gap: space.sm }}>
+            <TextInput value={typed} onChangeText={setTyped} placeholder="Something else" placeholderTextColor={colors.muted} maxLength={60} accessibilityLabel={`Something else instead of ${item.label}`}
+              style={{ ...typography.small, flex: 1, color: colors.ink, backgroundColor: colors.card, borderRadius: radius.control, borderWidth: 1, borderColor: colors.border, paddingHorizontal: space.sm, minHeight: layout.fieldHeight }} />
+            <Button compact label="Use" variant="secondary" disabled={!typed.trim()} onPress={() => choose(item.foodId, { label: typed.trim() })} />
+          </Row>
+          {swap ? <Button compact label={`Use ${item.label.toLowerCase()} after all`} variant="ghost" onPress={() => choose(item.foodId, null)} /> : null}
+        </Stack> : null}
+      </View>;
+    })}</Stack>)}
     {added ? <AddToPlan recipe={recipe} servings={servings} onClose={() => setAdded(false)} /> : null}
-    <Dialog visible={selected !== null} title={recipe.ingredients.find(i => i.foodId === selected)?.label ?? 'Ingredient'} onClose={() => setSelected(null)}><Text>Quantities adjust with your serving count. Changes to your pantry are reflected when your shopping list is built.</Text><Button label="Back to ingredients" onPress={() => setSelected(null)} /></Dialog>
   </Screen>;
 }
 const styles = StyleSheet.create({ counterButton: { minHeight: token('component.control.min-height'), justifyContent: 'center', alignItems: 'center' } });

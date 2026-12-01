@@ -35,7 +35,7 @@ export function CookHome() {
 
   if (!week.length) return <AppScreen title="" back={false}>
     <Stack gap={space.sm}><Text role="section">Nothing to cook this week</Text><Text muted>Plan a few meals and they’ll show up here, ready to cook step by step.</Text></Stack>
-    <Button label="Plan your week" style={{ minHeight: token('component.button.height.large') }} onPress={() => router.push('/plan-setup')} />
+    <Button label="Plan your week" style={{ minHeight: token('component.button.height.large') }} onPress={() => router.navigate('/plan')} />
   </AppScreen>;
 
   return <AppScreen title="" back={false} bodyGap={space.xl}>

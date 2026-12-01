@@ -89,7 +89,7 @@ export function HomeHero({ meals, today, tomorrow, name, spentMinor, plannedMino
     </Stack>
     {recipe && meal ? <Button label={meal.status === 'planned' ? 'Begin Cooking' : 'See the recipe'} style={{ minHeight: token('component.button.height.large') }}
       onPress={() => meal.status === 'planned' ? router.push({ pathname: '/cook/[mealId]', params: { mealId: meal.id } }) : open(recipe.id)} />
-      : <Button label="Plan your week" style={{ minHeight: token('component.button.height.large') }} onPress={() => router.push('/plan-setup')} />}
+      : <Button label="Plan your week" style={{ minHeight: token('component.button.height.large') }} onPress={() => router.navigate('/plan')} />}
   </Stack>;
 }
 

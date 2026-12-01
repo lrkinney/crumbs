@@ -31,7 +31,7 @@ export function ClassicHomeScreen() {
     </Stack> : <>
       <View style={{ marginHorizontal: -space.gutter, backgroundColor: colors.subtle, padding: space.gutter, paddingVertical: space.lg }}>
         <Stack gap={space.lg}><Stack gap={space.xs}><Text role="section">Getting started</Text><Text muted>It looks like you don’t have a plan created for this week yet, would you like to make one now?</Text></Stack>
-          <Button label="Create a Plan" style={{ minHeight: token('component.button.height.large') }} onPress={() => router.push('/plan-setup')} /></Stack>
+          <Button label="Create a Plan" style={{ minHeight: token('component.button.height.large') }} onPress={() => router.navigate('/plan')} /></Stack>
       </View>
       <Stack gap={space.xs}><Text role="section">Your kitchen setup</Text>
         <SettingsRow title="Portions" value={`${data.household.size} ${data.household.size === 1 ? 'person' : 'people'} · Standard portion`} style={{ paddingVertical: space.xs }} onPress={() => router.push('/onboarding?edit=portions')} />

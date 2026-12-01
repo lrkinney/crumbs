@@ -26,6 +26,8 @@ export function parseData(raw: string): AppData {
   if (h.mealTarget !== undefined && (!Number.isInteger(h.mealTarget) || Number(h.mealTarget) < 1 || Number(h.mealTarget) > 7)) throw new Error('Invalid meal target.');
   if (d.planStart !== undefined && !date(d.planStart)) throw new Error('Invalid plan start date.');
   if (h.prepDay !== undefined && (!Number.isInteger(h.prepDay) || Number(h.prepDay) < 0 || Number(h.prepDay) > 6)) throw new Error('Invalid prep day.');
+  if (d.sales !== undefined && (!object(d.sales) || typeof d.sales.store !== 'string' || d.sales.store.length > 80 || !date(d.sales.validThrough) || !Array.isArray(d.sales.items) || d.sales.items.length > 200
+    || d.sales.items.some((i: any) => !object(i) || typeof i.foodId !== "string" || typeof i.label !== "string" || i.label.length > 80 || !(Number.isFinite(i.percentOff as number) && (i.percentOff as number) > 0 && (i.percentOff as number) <= 90)))) throw new Error('Invalid sales.');
   if (d.prepOverrides !== undefined && (!object(d.prepOverrides) || Object.entries(d.prepOverrides).some(([week, day]) => !date(week) || !date(day)))) throw new Error('Invalid prep day choices.');
   if (d.prepDone !== undefined && (!object(d.prepDone) || Object.entries(d.prepDone).some(([week, done]) => !date(week) || !strings(done)))) throw new Error('Invalid prep progress.');
   if (!Array.isArray(d.meals) || !d.meals.every(m => object(m) && typeof m.id === 'string' && typeof m.recipeId === 'string' && findRecipe(m.recipeId) && typeof m.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(m.date) && Number.isInteger(m.servings) && positive(m.servings) && Number(m.servings) <= 12 && ['planned', 'cooked'].includes(String(m.status))) || !unique(d.meals)) throw new Error('Invalid meal data.');

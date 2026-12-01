@@ -1,6 +1,8 @@
 import { imperialQuantity, purchaseQuantity } from './quantities.ts';
+import { recipeSavingsMinor } from './sales.ts';
 import { findRecipe } from '../fixtures/recipes.ts';
-import type { AppData, Household, Ingredient, Meal, Recipe, ShoppingItem } from '../models/domain.ts';
+import foodCatalog from '../../data/ingredients.json' with { type: 'json' };
+import type { AppData, Household, Ingredient, Meal, Recipe, Sales, ShoppingItem } from '../models/domain.ts';
 
 export function localDate(date = new Date()): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
@@ -40,11 +42,22 @@ export function mealIngredients(meal: Meal): Ingredient[] {
   if (!recipe) throw new Error('That recipe is no longer available.');
   return recipe.ingredients.map(item => ({ ...item, amount: item.amount * meal.servings * (meal.portionFactor ?? 1) / recipe.baseServings }));
 }
+/**
+ * An ingredient as it will be bought for this meal: the swap when there is one. A swap to a known food takes that food's own aisle and unit
+ * (same amount, as the swap notes say); one typed in by hand keeps the original amount and unit under its own name.
+ */
+export function purchasedIngredient(meal: Meal, item: Ingredient): Ingredient {
+  const swap = meal.swaps?.[item.foodId];
+  if (!swap) return item;
+  const known = swap.foodId ? (foodCatalog as { foodId: string; label: string; unit: Ingredient['unit']; aisle: string }[]).find(f => f.foodId === swap.foodId) : undefined;
+  if (known) return { ...item, foodId: known.foodId, label: swap.label, unit: known.unit, aisle: known.aisle, preparation: null };
+  return { ...item, foodId: `custom-${swap.label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`, label: swap.label, aisle: 'Other', preparation: null };
+}
 /** Scale first, aggregate compatible units, then subtract pantry stock exactly once. */
 export function shoppingList(data: AppData): ShoppingItem[] {
   const totals = new Map<string, Ingredient>();
   for (const meal of data.meals.filter(m => m.status === 'planned')) {
-    for (const item of mealIngredients(meal)) {
+    for (const item of mealIngredients(meal).map(i => purchasedIngredient(meal, i))) {
       const key = amountKey(item.foodId, item.unit);
       totals.set(key, { ...item, amount: (totals.get(key)?.amount ?? 0) + item.amount });
     }
@@ -107,19 +120,21 @@ export function weekBounds(date: string) {
   const end = new Date(start); end.setDate(end.getDate() + 6);
   return { start: localDate(start), end: localDate(end) };
 }
-/** Estimated cost of a recipe for a number of servings (0 when the recipe has no estimate). */
-export function recipeCostMinor(recipe: Recipe, servings: number, portionFactor = 1) {
-  return recipe.estimateMinor != null ? Math.round(recipe.estimateMinor * servings * portionFactor / recipe.baseServings) : 0;
+/** Estimated cost of a recipe for a number of servings (0 when the recipe has no estimate), less what this week's sales save when they apply on `date`. */
+export function recipeCostMinor(recipe: Recipe, servings: number, portionFactor = 1, sales?: Sales, date = localDate()) {
+  if (recipe.estimateMinor == null) return 0;
+  const full = Math.round(recipe.estimateMinor * servings * portionFactor / recipe.baseServings);
+  return Math.max(0, full - recipeSavingsMinor(recipe, servings, portionFactor, sales, date));
 }
-export function mealCostMinor(meal: Meal) {
+export function mealCostMinor(meal: Meal, sales?: Sales) {
   const r = findRecipe(meal.recipeId);
-  return r ? recipeCostMinor(r, meal.servings, meal.portionFactor ?? 1) : 0;
+  return r ? recipeCostMinor(r, meal.servings, meal.portionFactor ?? 1, sales, meal.date) : 0;
 }
 /** Estimated cost of the meals planned (or cooked) in the week containing `date`, split by status. Recipes without an estimate count as zero. */
 export function weekBudgetBreakdown(data: AppData, date: string) {
   const { start, end } = weekBounds(date);
   const meals = data.meals.filter(m => m.date >= start && m.date <= end);
-  const sum = (status: Meal['status']) => meals.filter(m => m.status === status).reduce((total, m) => total + mealCostMinor(m), 0);
+  const sum = (status: Meal['status']) => meals.filter(m => m.status === status).reduce((total, m) => total + mealCostMinor(m, data.sales), 0);
   return { spentMinor: sum('cooked'), plannedMinor: sum('planned') };
 }
 /**
@@ -129,7 +144,7 @@ export function weekBudgetBreakdown(data: AppData, date: string) {
 export function weekBudgetStatus(data: AppData, date: string, without?: string) {
   const { start, end } = weekBounds(date);
   const meals = data.meals.filter(m => m.date >= start && m.date <= end && m.id !== without);
-  const sum = (status: Meal['status']) => meals.filter(m => m.status === status).reduce((total, m) => total + mealCostMinor(m), 0);
+  const sum = (status: Meal['status']) => meals.filter(m => m.status === status).reduce((total, m) => total + mealCostMinor(m, data.sales), 0);
   const budgetMinor = data.household.budgetMinor, spentMinor = sum('cooked'), plannedMinor = sum('planned');
   const usedMinor = spentMinor + plannedMinor, leftMinor = budgetMinor - usedMinor;
   return { budgetMinor, spentMinor, plannedMinor, usedMinor, leftMinor, overMinor: Math.max(0, -leftMinor) };
@@ -161,7 +176,7 @@ export function weekBudgetDays(data: AppData, date: string, budgetMinor: number)
   const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(`${start}T12:00:00`); d.setDate(d.getDate() + i); return localDate(d); });
   const sums = days.map(day => {
     const meals = data.meals.filter(m => m.date === day);
-    const sum = (status: Meal['status']) => meals.filter(m => m.status === status).reduce((total, m) => total + mealCostMinor(m), 0);
+    const sum = (status: Meal['status']) => meals.filter(m => m.status === status).reduce((total, m) => total + mealCostMinor(m, data.sales), 0);
     return { spentMinor: sum('cooked'), plannedMinor: sum('planned') };
   });
   const shares = distributeDailyBudget(sums.map(d => d.spentMinor + d.plannedMinor), budgetMinor);
