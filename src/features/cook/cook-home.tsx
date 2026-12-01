@@ -33,12 +33,12 @@ export function CookHome() {
   const done = tasks.filter(t => t.done).length;
   const prepStatus = !tasks.length ? 'Nothing to prep ahead this week' : done === tasks.length ? 'All prepped' : prepDay === today ? `Today · ${tasks.length - done} ${tasks.length - done === 1 ? 'task' : 'tasks'} to get ahead` : prepDay > today ? `${weekday.format(noon(prepDay))} · ${tasks.length} ${tasks.length === 1 ? 'task' : 'tasks'} to get ahead` : `${done} of ${tasks.length} done · catch up any time`;
 
-  if (!week.length) return <AppScreen title="Cook" back={false}>
+  if (!week.length) return <AppScreen title="" back={false}>
     <Stack gap={space.sm}><Text role="section">Nothing to cook this week</Text><Text muted>Plan a few meals and they’ll show up here, ready to cook step by step.</Text></Stack>
     <Button label="Plan your week" style={{ minHeight: token('component.button.height.large') }} onPress={() => router.push('/plan-setup')} />
   </AppScreen>;
 
-  return <AppScreen title="Cook" back={false} bodyGap={space.xl}>
+  return <AppScreen title="" back={false} bodyGap={space.xl}>
     {hero ? <HeroMeal meal={hero} today={today} /> : <Stack gap={space.xs}><Text role="label" style={{ color: colors.brand }}>Today</Text><Text role="section">Nothing to cook today</Text>
       <Text muted>{rest[0] ? `Next up: ${titleOf(rest[0])} on ${weekday.format(noon(rest[0].date))}.` : 'Your cooked meals are below.'}</Text></Stack>}
     <QuietRow title={`Prep day · ${shortDate.format(noon(prepDay))}`} description={prepStatus} onPress={() => router.push('/prep')} last />

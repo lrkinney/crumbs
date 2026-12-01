@@ -16,8 +16,8 @@ export function ShopScreen() {
   const [notice, setNotice] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [review, setReview] = useState(false);
-  return <AppScreen title="Shopping List" largeTitle bodyGap={space.lg} headerLeft={<IconButton name="share" label="Share shopping list" onPress={() => setSharing(true)} />}
-    footer={<Button label="Review purchased food" style={{ minHeight: token('component.button.height.default') }} onPress={() => setReview(true)} />}>
+  return <AppScreen title="Shopping List" largeTitle bodyGap={space.lg} floatLeft={<IconButton name="share" label="Share shopping list" onPress={() => setSharing(true)} />}
+    footer={items.length ? <Button label="Review purchased food" style={{ minHeight: token('component.button.height.default') }} onPress={() => setReview(true)} /> : undefined}>
     {notice ? <Text accessibilityLiveRegion="polite">Purchased ingredients are now in your pantry.</Text> : null}
     {items.length ? <Text muted>{items.length} ingredients · {bought} checked</Text> : <Stack gap={space.md}>
       <Text role="section">{data.meals.some(m => m.status === 'planned') ? 'You’re stocked for your plan' : 'Nothing on your list yet'}</Text>

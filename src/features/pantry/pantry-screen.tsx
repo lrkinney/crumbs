@@ -4,7 +4,7 @@ import { FoodImage } from '@/components/food-image';
 import { addSuggestedPantryItems, pantrySuggestions } from '@/services/pantry-suggestions';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Button, Chip, Dialog, Field, Icon, Row, Stack, Text } from '@/components/ui';
-import { AppScreen, InfoCard, SettingsRow } from '@/components/app-screen';
+import { AppScreen, SettingsRow } from '@/components/app-screen';
 import { ingredientCatalog } from '@/fixtures/recipes';
 import type { PantryItem } from '@/models/domain';
 import { useApp } from '@/state/app-state';
@@ -17,12 +17,11 @@ import { FoodAutocompleteField } from '@/components/food-autocomplete-field';
 
 export function PantryScreen() {
   const { data } = useApp();
-  const soon = [...data.pantry].filter(i => i.useBy).sort((a, b) => a.useBy!.localeCompare(b.useBy!))[0];
   const groups = groupPantryItems(data.pantry);
-  return <AppScreen title="Pantry" subtitle="Know what you have. Use more of it."
+  return <AppScreen title="Pantry"
     footer={<Button label="Add food" style={{ minHeight: token('component.button.height.default') }} onPress={() => router.push('/pantry-food')} />}>
     <Stack gap={space.lg}>
-      {data.pantry.length ? <InfoCard emphasized title="Use soon" description={soon ? `${soon.label} · ${dateLabel(soon.useBy!)}` : 'Add use-by dates to keep food in view'} meta="Check freshness before cooking" /> : <InfoCard emphasized title="Your pantry starts here" description="Add what you have so your plan can make more of it." />}
+      {data.pantry.length ? null : <Stack gap={space.xs}><Text role="section">Your pantry starts here</Text><Text muted>Add what you have so your plan can make more of it.</Text></Stack>}
     {groups.map(({ category, foods }) => <Stack key={category} gap={space.xs}>
       <Text role="body-strong" accessibilityRole="header">{category}</Text>
       {foods.map(item => <PantryFoodRow key={item.id} item={item} onPress={() => router.push({ pathname: '/pantry-food', params: { id: item.id } })} />)}

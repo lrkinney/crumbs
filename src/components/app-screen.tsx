@@ -1,4 +1,4 @@
-import { type PropsWithChildren, type ReactNode } from 'react';
+import { Children, cloneElement, isValidElement, type PropsWithChildren, type ReactElement, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { router } from 'expo-router';
 import { Icon, IconButton, Row, Screen, Stack, Text, type IconName } from '@/components/ui';
@@ -13,14 +13,14 @@ export function ProfileLink() {
     <Text role="label" muted>{data.household.name}</Text><Icon name="user" color={colors.muted} />
   </Pressable>;
 }
-export function AppScreen({ title, subtitle, children, back = true, largeTitle, titleRole, bodyGap = layout.journeyBodyGap, footer, headerLeft, footerSafeArea = false, navigation }: PropsWithChildren<{
+export function AppScreen({ title, subtitle, children, back = true, largeTitle, titleRole, bodyGap = layout.journeyBodyGap, footer, headerLeft, floatLeft, footerSafeArea = false, navigation }: PropsWithChildren<{
   title: string; subtitle?: string; back?: boolean; largeTitle?: boolean; titleRole?: TypeRole; bodyGap?: number;
-  footer?: ReactNode; headerLeft?: ReactNode; footerSafeArea?: boolean;
+  footer?: ReactNode; headerLeft?: ReactNode; floatLeft?: ReactNode; footerSafeArea?: boolean;
   navigation?: 'index' | 'plan' | 'shop' | 'cook' | 'pantry';
 }>) {
   const backButton = <IconButton name="back" label="Go back" onPress={() => router.canGoBack() ? router.back() : router.replace('/')} />;
   return <View style={{ flex: 1 }}><Screen footer={footer} footerSafeArea={footerSafeArea} contentStyle={{ gap: bodyGap }}
-    floating={back && !headerLeft ? { left: backButton } : {}}
+    floating={floatLeft ? { left: floatLeft } : back && !headerLeft ? { left: backButton } : {}}
     header={<Stack gap={layout.headerTitleGap}>
       {/* The profile link scrolls with the page. Where the back button floats, an empty slot keeps its place in the row. */}
       <Row style={styles.header}>{headerLeft ?? <View style={{ minWidth: token('component.control.min-height'), minHeight: token('component.control.min-height') }} />}<ProfileLink /></Row>
@@ -29,12 +29,20 @@ export function AppScreen({ title, subtitle, children, back = true, largeTitle, 
     {children}
   </Screen>{navigation ? <StandaloneTabs active={navigation} /> : null}</View>;
 }
-export function SettingsRow({ title, description, onPress, value, style }: { title: string; description?: string; onPress: () => void; value?: string; style?: StyleProp<ViewStyle> }) {
-  return <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.settingsRow, pressed && { backgroundColor: colors.subtle }, style]}>
-    <Row style={{ justifyContent: 'space-between' }}><Stack gap={space.xxs} style={{ flex: 1 }}>
-      <Text role={value ? 'body' : 'label'} muted={!!value}>{title}</Text>{value ? <Text role="label">{value}</Text> : null}
-    </Stack><Text muted>›</Text></Row>{description ? <Text role="small">{description}</Text> : null}
+/** A settings option: title, a quiet line under it, and a chevron, with a divider and no fill (the same look as the rows on Home). */
+export function SettingsRow({ title, description, onPress, value, style, last }: { title: string; description?: string; onPress: () => void; value?: string; style?: StyleProp<ViewStyle>; last?: boolean }) {
+  const detail = value ?? description;
+  return <Pressable accessibilityRole="button" accessibilityLabel={detail ? `${title}. ${detail}` : title} onPress={onPress}
+    style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.md, opacity: pressed ? 0.6 : 1,
+      borderBottomWidth: last ? 0 : token('semantic.border.default'), borderBottomColor: colors.border }, style]}>
+    <Stack gap={space.xxs} style={{ flex: 1 }}><Text role="body-strong">{title}</Text>{detail ? <Text role="small" muted>{detail}</Text> : null}</Stack>
+    <Text muted>›</Text>
   </Pressable>;
+}
+/** Stacks SettingsRows and leaves the divider off the last one. */
+export function SettingsList({ children }: { children: ReactNode }) {
+  const rows = Children.toArray(children).filter(isValidElement);
+  return <Stack gap={0}>{rows.map((row, i) => cloneElement(row as ReactElement<{ last?: boolean }>, { last: i === rows.length - 1 }))}</Stack>;
 }
 export function InfoCard({ title, description, meta, emphasized, children, largeTitle }: PropsWithChildren<{ title: string; description?: string; meta?: string; emphasized?: boolean; largeTitle?: boolean }>) {
   return <Stack gap={space.xs} style={[styles.infoCard, emphasized && { backgroundColor: colors.subtle }]}>
