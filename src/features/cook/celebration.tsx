@@ -56,7 +56,7 @@ export function Celebration({ meal, recipe, onContinue }: { meal: Meal; recipe: 
       <Stack gap={space.xs} style={{ alignItems: 'center' }}>
         <Text role="label" style={{ color: colors.brand }}>Nice work</Text>
         <Text role="display" style={{ textAlign: 'center' }}>{title}</Text>
-        <Text muted>Cooked. Let’s update your pantry.</Text>
+        <Text muted>Let’s update your pantry.</Text>
       </Stack>
     </Animated.View>
   </AppScreen>;
